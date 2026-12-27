@@ -422,7 +422,7 @@ function drawTrace(now) {
 }
 let noteDue = 0;
 
-/* The meter. Two circles over a ruler of cents: the outlined one is the note, the crimson one is you.
+/* The meter. Two circles over a ruler of cents: the outlined one is the note, the blue one is you.
    Flat sits to the left, sharp to the right, and in tune the two become one.
    Both send out rings that only settle when they line up. */
 let shown = 0; // cents where your circle is drawn, eased towards the real value
@@ -925,7 +925,7 @@ function buildSheet() {
 /* ---------- explanations ---------- */
 
 const TIPS = {
-  cents: () => 'Cents from the target note, 100 to a semitone. The crimson circle sits to the left when you’re flat and to the right when you’re sharp. Each small mark is 5 cents.',
+  cents: () => 'Cents from the target note, 100 to a semitone. The blue circle sits to the left when you’re flat and to the right when you’re sharp. Each small mark is 5 cents.',
   hearing: () => 'The frequency you are playing right now, in vibrations per second.',
   target: () => `Where this note sits in ${scale.name} with A4 at ${state.a4} Hz.`,
   third: () => (state.transpose !== 'C' ? 'The note that actually sounds. The big note is what you read on the page.' : 'How far you are from plain equal temperament, whatever tuning you have chosen.'),

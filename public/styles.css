@@ -1,22 +1,22 @@
 /* An instrument panel. Dark displays show readings, flat labelled keys on the panel change things.
-   Crimson is always you, green only ever means in tune. */
+   Blue is always you, green only ever means in tune. */
 @font-face { font-family: Archivo; src: url(fonts/text.woff2) format('woff2'); font-weight: 300 800; font-stretch: 100% 125%; font-display: swap; }
 
 /* The panel */
 :root {
   --bg: #ffc491; --well: #ffb279; --line: #a85a44; --ink: #3a0f2b; --soft: #6e2b49;
-  --solid: #4d1738; --on-solid: #ffe9d5; --you: #de1951; --on-you: #fff;
+  --solid: #4d1738; --on-solid: #ffe9d5; --you: #3a45e6; --on-you: #fff;
   color-scheme: light;
 }
 :root[data-theme=stage] {
   --bg: #3a122b; --well: #4d1c3b; --line: #8d5270; --ink: #ffe9d5; --soft: #e2b3ad;
-  --solid: #ffc491; --on-solid: #3a0f2b; --you: #e3265a;
+  --solid: #ffc491; --on-solid: #3a0f2b; --you: #5562f0;
   color-scheme: dark;
 }
 /* Displays */
 .du {
   --bg: #1f0716; --well: #3f1431; --line: #7d4a64; --ink: #ffe9d5; --soft: #dba9a4;
-  --solid: #ffc491; --on-solid: #3a0f2b; --you: #ff4a73; --good: #2c8f70; --lock: #5fe0b0;
+  --solid: #ffc491; --on-solid: #3a0f2b; --you: #7d8cff; --good: #2c8f70; --lock: #5fe0b0;
   --cross: #ffb47e;
   background: var(--bg); color: var(--ink); border-radius: 16px; padding: 10px;
 }
@@ -55,7 +55,7 @@ nav { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; }
 nav button { position: relative; height: 54px; font-size: 12px; color: var(--soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 nav button[aria-current=page] { color: var(--ink); font-weight: 700; }
 nav [aria-current=page] .hot { stroke: var(--you); stroke-width: 2.4; }
-[data-theme=stage] nav [aria-current=page] .hot { stroke: #ff5f84; }
+[data-theme=stage] nav [aria-current=page] .hot { stroke: #9aa5ff; }
 nav button[aria-current=page]::before { content: ''; position: absolute; top: 0; width: 36px; height: 3px; background: var(--ink); }
 nav i { position: absolute; top: 8px; left: calc(50% + 15px); width: 8px; height: 8px; border-radius: 50%; background: var(--you); }
 
