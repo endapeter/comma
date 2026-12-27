@@ -717,7 +717,7 @@ function toggleDrone() {
 function renderHint() {
   const text = !drone.playing ? ''
     : mic ? 'Wear headphones to tune against the drone, or the microphone will hear it too.'
-      : pausedForDrone ? 'Microphone off so the main speaker can play. With headphones on, turn it back on.' : '';
+      : pausedForDrone ? 'Microphone off so the main speaker can play. With headphones, turn it back on.' : '';
   setHTML($('drone-hint'), text);
   $('drone-hint').hidden = !text;
 }
