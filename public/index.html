@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comma</title>
+<meta name="description" content="A tuner for musicians and theorists: temperaments, pure intervals, strobe, overtones and drones.">
+<meta name="theme-color" content="#ffc531">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Comma">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="sharp" viewBox="0 0 20 36"><path d="M6 5v28M14 3v28M2 15l16-4M2 25l16-4" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></symbol>
+  <symbol id="flat" viewBox="0 0 20 36"><path d="M4 3v29c7-3 12-8 12-13 0-5-7-5-12 0" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="up" viewBox="0 0 20 36"><path d="M10 31V7M3 14l7-8 7 8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="down" viewBox="0 0 20 36"><path d="M10 5v24M3 22l7 8 7-8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="bloom" aria-hidden="true"></div>
+
+<div class="app">
+  <header>
+    <button id="setup" class="setup" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
+      <span id="summary"></span>
+    </button>
+    <button id="mic" class="mic" aria-pressed="false" aria-label="Microphone">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <section id="view-tune" class="view" aria-label="Tune">
+      <div id="pegs" class="pegs" role="group" aria-label="Strings" hidden></div>
+      <div class="stage">
+        <div class="you" id="you"></div>
+        <button class="target" id="target"><span id="note"></span></button>
+      </div>
+      <div class="reading">
+        <button class="cents" data-tip="cents"><span id="cents"></span></button>
+        <p id="advice" class="advice"></p>
+      </div>
+      <div class="ruler" id="ruler" aria-hidden="true">
+        <div class="zone" id="zone"></div>
+        <div class="ticks"><i style="left:0%"></i><i style="left:10%"></i><i style="left:20%"></i><i style="left:30%"></i><i style="left:40%"></i><i style="left:50%"></i><i style="left:60%"></i><i style="left:70%"></i><i style="left:80%"></i><i style="left:90%"></i><i style="left:100%"></i></div>
+        <div class="et" id="et"><i></i>equal</div>
+        <div class="pin" id="pin"></div>
+      </div>
+      <div class="stats">
+        <button data-tip="hearing"><small>Hearing</small><b id="s-hz">–</b></button>
+        <button data-tip="target"><small>Target</small><b id="s-target">–</b></button>
+        <button data-tip="third" id="s-third"><small id="s-third-l">vs equal</small><b id="s-third-v">–</b></button>
+      </div>
+      <div class="panel">
+        <div class="seg" role="tablist" id="panels">
+          <button role="tab" data-panel="trace">Trace</button>
+          <button role="tab" data-panel="strobe">Strobe</button>
+          <button role="tab" data-panel="partials">Partials</button>
+        </div>
+        <button class="panel-note" id="panel-note" data-tip="panel"></button>
+        <canvas id="canvas" role="img"></canvas>
+      </div>
+    </section>
+
+    <section id="view-intervals" class="view" aria-label="Intervals" hidden>
+      <div class="card root-card">
+        <div class="root-row">
+          <div><small>Root</small><b id="root-name" class="root-name"></b></div>
+          <button id="root-capture" class="action">Use the note I’m playing</button>
+        </div>
+        <div class="pads" id="root-pads" role="group" aria-label="Root note"></div>
+      </div>
+      <div class="interval">
+        <h2 id="iv-name"></h2>
+        <button class="iv-cents" data-tip="ivcents" id="iv-cents"></button>
+      </div>
+      <button class="octave" id="octave" data-tip="octave" aria-label="Pure ratios within one octave"></button>
+      <div class="card">
+        <h3>Nearest pure ratios</h3>
+        <ul class="ratios" id="ratios"></ul>
+      </div>
+      <button class="card compare" id="compare" data-tip="compare"></button>
+    </section>
+
+    <section id="view-drone" class="view" aria-label="Drone" hidden>
+      <div class="drone-top">
+        <button id="play" class="play" aria-pressed="false"><span id="play-note"></span><em id="play-word">Play</em></button>
+        <div class="drone-side">
+          <div class="stepper"><button id="oct-down" aria-label="Octave down">−</button><span id="oct"></span><button id="oct-up" aria-label="Octave up">+</button></div>
+          <div class="seg" id="voices" role="group" aria-label="Sound"></div>
+          <label class="vol"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.01"></label>
+        </div>
+      </div>
+      <div class="pads" id="drone-pads" role="group" aria-label="Drone root"></div>
+      <div class="card">
+        <div class="stack-head"><h3>Stack on top</h3><div class="seg small" id="drone-tuning" role="group" aria-label="Interval tuning"></div></div>
+        <div class="stack" id="stack"></div>
+      </div>
+      <p class="hint" id="drone-hint"></p>
+    </section>
+  </main>
+
+  <nav id="tabs" aria-label="Screens">
+    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>Tune</button>
+    <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18v-4M10 18V9M15 18v-6M19 18V5"/></svg>Intervals</button>
+    <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-7 5-7 7 0s4.500 7 7 0 4-6 6-2"/></svg>Drone<i id="droning" hidden></i></button>
+  </nav>
+</div>
+
+<div id="tip" class="tip" role="status" hidden></div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head"><h2 id="sheet-title">Tuning setup</h2><button id="sheet-close" class="action">Done</button></div>
+  <div class="sheet-body" id="sheet-body"></div>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
