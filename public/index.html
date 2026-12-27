@@ -38,17 +38,19 @@
   <main>
     <section id="view-tune" class="view" aria-label="Tune">
       <div id="pegs" class="pegs" role="group" aria-label="Strings" hidden></div>
-      <div class="du pfd">
-        <div class="modes">
-          <button data-tip="target"><small>Target</small><b id="s-target">–</b></button>
-          <p id="advice" class="advice" role="status"></p>
-          <button data-tip="third" id="s-third"><small id="s-third-l">vs equal</small><b id="s-third-v">–</b></button>
-        </div>
-        <div class="flight">
-          <canvas id="pfd" aria-hidden="true"></canvas>
-          <button class="box hz" data-tip="hearing" aria-label="Frequency you are playing"><b id="s-hz">–</b></button>
+      <div class="du meter">
+        <div class="face">
+          <canvas id="dial" aria-hidden="true"></canvas>
           <button class="target" id="target"><span id="note"></span></button>
-          <button class="box cents" data-tip="cents"><b id="cents"></b></button>
+        </div>
+        <div class="reading">
+          <button class="cents" data-tip="cents"><span id="cents"></span><small>cents</small></button>
+          <p id="advice" class="advice" role="status"></p>
+        </div>
+        <div class="stats">
+          <button data-tip="hearing"><small>Hearing</small><b id="s-hz">–</b></button>
+          <button data-tip="target"><small>Target</small><b id="s-target">–</b></button>
+          <button data-tip="third" id="s-third"><small id="s-third-l">vs equal</small><b id="s-third-v">–</b></button>
         </div>
       </div>
       <div class="seg" role="tablist" id="panels">
@@ -63,12 +65,11 @@
     </section>
 
     <section id="view-intervals" class="view" aria-label="Intervals" hidden>
-      <div class="du nd">
-        <div class="corners">
-          <button data-tip="ivcents" class="corner"><small id="iv-name"></small><b id="iv-cents"></b></button>
-          <p class="corner right" id="iv-near"></p>
-        </div>
-        <div class="stage"><button class="octave dial" id="octave" data-tip="octave" aria-label="Pure ratios around one octave"></button></div>
+      <div class="du octaves">
+        <div class="stage"><div class="dial">
+          <button class="octave" id="octave" data-tip="octave" aria-label="Pure ratios around one octave"></button>
+          <div class="centre"><h2 id="iv-name"></h2><button class="iv-cents" data-tip="ivcents" id="iv-cents"></button></div>
+        </div></div>
         <ul class="ratios" id="ratios" aria-label="Nearest pure ratios"></ul>
         <button class="compare" id="compare" data-tip="compare"></button>
       </div>
@@ -82,7 +83,7 @@
     </section>
 
     <section id="view-drone" class="view" aria-label="Drone" hidden>
-      <div class="du engine">
+      <div class="du mixer">
         <div class="gauge">
           <svg viewBox="-92 -92 184 160" aria-hidden="true"><path class="arc" d="M-69.28 40.00A80 80 0 1 1 69.28 40.00"/><g class="ticks"><path d="M-69.28 40.00L-55.43 32.00"/><path d="M-79.56 8.36L-69.62 7.32"/><path d="M-76.08 -24.72L-66.57 -21.63"/><path d="M-59.45 -53.53L-52.02 -46.84"/><path d="M-32.54 -73.08L-28.47 -63.95"/><path d="M0.00 -80.00L0.00 -64.00"/><path d="M32.54 -73.08L28.47 -63.95"/><path d="M59.45 -53.53L52.02 -46.84"/><path d="M76.08 -24.72L66.57 -21.63"/><path d="M79.56 8.36L69.62 7.32"/><path d="M69.28 40.00L55.43 32.00"/></g><g class="nums"><text x="-45.90" y="26.50">0</text><text x="-50.41" y="-16.38">2</text><text x="-21.56" y="-48.42">4</text><text x="21.56" y="-48.42">6</text><text x="50.41" y="-16.38">8</text><text x="45.90" y="26.50">10</text></g><path class="needle" id="needle" d="M0 0V-76"/><circle class="pivot" r="4"/></svg>
           <p><small>Volume</small><b id="level"></b></p>
@@ -108,25 +109,25 @@
     </section>
 
     <section id="view-metronome" class="view" aria-label="Metronome" hidden>
-      <div class="du chrono" id="metro-top">
-        <div class="tape" id="tape">
-          <canvas id="tempo" aria-hidden="true"></canvas>
-          <input class="box" id="bpm" inputmode="numeric" enterkeyhint="done" aria-label="Beats per minute">
-        </div>
-        <div class="bar">
-          <div class="clock"><p><small>Elapsed</small><b id="elapsed">0:00</b></p><p><small>One beat</small><b id="beat-ms"></b></p></div>
-          <div class="stage"><div class="dial">
-            <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="ring" r="100"/><g id="shapes"></g><path id="hand" class="hand" d="M0-34V-94"/></svg>
+      <div class="du tempo" id="metro-top">
+        <div class="clock"><p><small>Elapsed</small><b id="elapsed">0:00</b></p><p><small>One beat</small><b id="beat-ms"></b></p></div>
+        <div class="stage"><div class="dial">
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="ring" r="100"/><g id="shapes"></g><circle class="veil" r="45"/><path id="hand" class="hand" d="M0-62V-94"/></svg>
+          <div class="centre">
+            <input id="bpm" inputmode="numeric" enterkeyhint="done" aria-label="Beats per minute">
             <button class="mark" id="mark" data-tip="mark"></button>
-            <div class="beats" id="beats" role="group" aria-label="Beats and accents"></div>
-            <div class="cross" id="cross" aria-hidden="true" hidden></div>
-          </div></div>
-        </div>
+          </div>
+          <div class="beats" id="beats" role="group" aria-label="Beats and accents"></div>
+          <div class="cross" id="cross" aria-hidden="true" hidden></div>
+        </div></div>
+      </div>
+      <div class="tempo-row">
+        <button id="bpm-down" class="key" aria-label="Slower">−</button>
+        <input id="tempo" type="range" min="20" max="300" step="1" aria-label="Tempo">
+        <button id="bpm-up" class="key" aria-label="Faster">+</button>
       </div>
       <div class="metro-go">
-        <button id="bpm-down" class="key" aria-label="Slower">−</button>
         <button id="tap" class="tap key">Tap tempo</button>
-        <button id="bpm-up" class="key" aria-label="Faster">+</button>
         <button id="metro-play" class="action" aria-pressed="false"></button>
       </div>
       <div class="seg subs" id="subs" role="group" aria-label="Clicks within each beat"></div>
@@ -135,8 +136,8 @@
   </main>
 
   <nav id="tabs" aria-label="Screens">
-    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4 16.200h16"/><path class="hot" d="M6 12h4l2 2 2-2h4"/></svg>Tune</button>
-    <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21"/><path class="hot" d="M9.500 14.500L15.500 8.500M15.500 8.500h-3.500M15.500 8.500v3.500"/></svg>Intervals</button>
+    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="hot" cx="9" cy="12" r="6.500"/><circle cx="15" cy="12" r="6.500"/></svg>Tune</button>
+    <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 12A8.500 8.500 0 1 1 12 3.500"/><path class="hot" d="M12 3.500a8.500 8.500 0 0 1 8.500 8.500"/></svg>Intervals</button>
     <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.500A9.500 9.500 0 1 1 19 18.500"/><path class="hot" d="M12 12.500L17 7.500"/><path d="M9 19h6"/></svg>Drone<i id="droning" hidden></i></button>
     <button data-tab="metronome"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.500"/><path d="M12 4.500V2M9.500 2h5"/><path class="hot" d="M12 13V7.500"/></svg>Metronome<i id="ticking" hidden></i></button>
   </nav>

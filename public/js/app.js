@@ -313,7 +313,7 @@ function renderTune(now, force) {
     note.className = 'words';
     setHTML(note, words);
     $('target').removeAttribute('aria-label');
-    setHTML($('cents'), '–'); setHTML($('advice'), mic?.stuck ? 'The microphone is on, but no sound is coming through yet.' : mic ? '' : micError);
+    setHTML($('cents'), ''); setHTML($('advice'), mic?.stuck ? 'The microphone is on, but no sound is coming through yet.' : mic ? '' : micError);
     for (const id of ['s-hz', 's-target', 's-third-v']) setHTML($(id), '–');
     markPegs(null);
     return;
@@ -331,7 +331,7 @@ function renderTune(now, force) {
     const a = Math.abs(c);
     setHTML($('advice'), live.inTune || a <= state.tolerance ? 'In tune'
       : `${a < 8 ? 'A touch' : a < 25 ? 'A bit' : a <= 60 ? 'Very' : 'Far too'} ${c < 0 ? 'flat' : 'sharp'}`);
-    setHTML($('s-hz'), hzText(live.hz));
+    setHTML($('s-hz'), `${hzText(live.hz)} Hz`);
     setHTML($('s-target'), `${hzText(scale.hz(live.index))} Hz`);
     const eq = scale.equalOffset(live.index);
     if (state.transpose !== 'C') {
@@ -369,7 +369,7 @@ let g = canvas.getContext('2d');
 let css = {};
 function readColors() {
   const s = getComputedStyle(canvas); // the display has its own colors
-  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'well', 'lock', 'bg', 'sky', 'earth', 'on-sky']) css[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'well', 'lock', 'bg']) css[k] = s.getPropertyValue('--' + k).trim();
 }
 /** Size a canvas to its box and draw on it from now on. */
 function fit(canvas = $('canvas')) {
@@ -422,118 +422,48 @@ function drawTrace(now) {
 }
 let noteDue = 0;
 
-/* The flight display. Pitch really is pitch: play sharp and the nose rises into the sky,
-   play flat and it drops towards the ground. In tune is level flight. */
-const tri = (...pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-const niceStep = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= v); };
-let nose = 0; // cents shown by the horizon, eased towards the real value
-function drawFlight(now, dt) {
-  const [w, h] = fit($('pfd'));
+/* The meter. Two circles over a ruler of cents: the outlined one is the note, the crimson one is you.
+   Flat sits to the left, sharp to the right, and in tune the two become one.
+   Both send out rings that only settle when they line up. */
+let shown = 0; // cents where your circle is drawn, eased towards the real value
+const RULER = 36;
+function drawMeter(now, dt) {
+  const [w, h] = fit($('dial'));
   const cl = document.body.classList, on = cl.contains('live'), tuned = cl.contains('intune');
-  const tw = w < 330 ? 66 : 78, left = tw + 6, right = w - tw - 6, aw = right - left, mid = h / 2, cx = w / 2;
-  const c = on ? live.cents : 0;
-  nose += (c - nose) * (1 - Math.exp(-dt / 0.05));
-  const per = (mid - 26) / HALF; // pixels per cent on the ladder
-  const horizon = mid + Math.max(-HALF - 6, Math.min(HALF + 6, nose)) * per;
-  g.globalAlpha = on && !cl.contains('held') ? 1 : 0.45;
+  const cx = w / 2, mid = (h - RULER) / 2, base = h - RULER, r = $('target').offsetWidth / 2;
+  const x = (c) => cx + (Math.max(-HALF, Math.min(HALF, c)) / HALF) * (cx - 14);
+  shown += ((on ? live.cents : 0) - shown) * (1 - Math.exp(-dt / 0.05));
+  const you = x(shown), dim = cl.contains('held') ? 0.45 : 1, mine = tuned ? css.lock : css.you;
 
   g.save();
-  g.beginPath(); g.roundRect(left, 0, aw, h, 12); g.clip();
-  g.fillStyle = css.sky; g.fillRect(left, 0, aw, h);
-  g.fillStyle = css.earth; g.fillRect(left, horizon, aw, h);
-  g.strokeStyle = css.ink; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(left, horizon); g.lineTo(right, horizon); g.stroke();
-  g.font = font(11, 600); g.textBaseline = 'middle';
-  for (let v = -60; v <= 60; v += 5) {
-    const y = horizon - v * per;
-    if (!v || y > h - 32) continue;
-    const long = v % 10 === 0, half = aw * (long ? 0.24 : 0.1);
-    g.strokeStyle = g.fillStyle = v > 0 ? css['on-sky'] : css.ink; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(cx - half, y); g.lineTo(cx + half, y); g.stroke();
-    if (long && per > 1.1 | v % 20 === 0) for (const s of [-1, 1]) { g.textAlign = s < 0 ? 'right' : 'left'; g.fillText(Math.abs(v), cx + s * (half + 5), y); }
-  }
-  // Where equal temperament sits, when the chosen tuning differs from it
-  const eq = on ? scale.equalOffset(live.index) : 0;
-  if (Math.abs(eq) > 0.05 && Math.abs(eq) < HALF) {
-    const y = horizon - eq * per;
-    g.fillStyle = eq > 0 ? css.sky : css.earth; g.fillRect(right - 52, y - 9, 52, 18);
-    g.fillStyle = g.strokeStyle = eq > 0 ? css['on-sky'] : css.ink;
-    tri([right - 2, y - 6], [right - 12, y], [right - 2, y + 6]); g.fill();
-    g.textAlign = 'right'; g.fillText('equal', right - 15, y);
-  }
-  // Fine scale, as on a landing: each dot is 2.5 cents
-  const fy = h - 16, dot = Math.min(26, aw / 7);
-  g.fillStyle = css.bg; g.beginPath(); g.roundRect(cx - dot * 2.6, fy - 10, dot * 5.2, 20, 10); g.fill();
-  g.strokeStyle = css.ink; g.lineWidth = 1.5;
-  for (const k of [-2, -1, 1, 2]) { g.beginPath(); g.arc(cx + k * dot, fy, 3, 0, 7); g.stroke(); }
-  g.beginPath(); g.moveTo(cx, fy - 8); g.lineTo(cx, fy + 8); g.stroke();
-  if (on) {
-    const k = Math.max(-2.2, Math.min(2.2, c / 2.5)), x = cx + k * dot;
-    tri([x - 9, fy], [x, fy - 6], [x + 9, fy], [x, fy + 6]);
-    g.fillStyle = g.strokeStyle = tuned ? css.lock : css.you; if (Math.abs(k) < 2.2) g.fill(); else g.stroke();
+  g.beginPath(); g.rect(0, 0, w, base); g.clip();
+  const rings = (at, color, strength) => {
+    g.strokeStyle = color; g.lineWidth = 1.3;
+    for (let i = 1; i < 18; i++) { g.globalAlpha = strength * (1 - i / 18) ** 1.4; g.beginPath(); g.arc(at, mid, r + i * 8.5, 0, 7); g.stroke(); }
+    g.globalAlpha = 1;
+  };
+  rings(cx, tuned ? css.lock : css.ink, on ? 0.75 * dim : 0.4);
+  if (on && !tuned) {
+    rings(you, css.you, 0.95 * dim);
+    g.globalAlpha = dim; g.fillStyle = css.you; g.beginPath(); g.arc(you, mid, r, 0, 7); g.fill();
   }
   g.restore();
 
-  // The aircraft symbol is you: two wings either side of the note
-  const win = $('target').offsetWidth / 2 + 5, tip = aw / 2 - 8;
-  for (const s of [-1, 1]) {
-    tri([cx + s * tip, mid - 4], [cx + s * win, mid - 4], [cx + s * win, mid + 14], [cx + s * (win + 8), mid + 14], [cx + s * (win + 8), mid + 4], [cx + s * tip, mid + 4]);
-    g.fillStyle = tuned ? css.lock : css.you; g.strokeStyle = css.bg; g.lineWidth = 2.5; g.stroke(); g.fill();
-  }
-
-  // Left tape: frequency. Right tape: the notes of the scale.
-  const reach = 260, pc = mid / reach; // cents from the middle to the edge of a tape
-  for (const x of [0, right + 6]) { g.fillStyle = css.well; g.beginPath(); g.roundRect(x, 0, tw, h, 12); g.fill(); }
-  if (on) {
-    g.save(); g.beginPath(); g.roundRect(0, 0, w, h, 12); g.clip();
-    const target = scale.hz(live.index), yOf = (hz) => mid - centsBetween(live.hz, hz) * pc;
-    const step = niceStep(live.hz * 0.028), top = live.hz * 2 ** (reach / 1200), low = live.hz * 2 ** (-reach / 1200);
-    g.strokeStyle = g.fillStyle = css.ink; g.lineWidth = 1.5; g.font = font(13, 600); g.textAlign = 'right';
-    for (let n = Math.ceil(low / step); n * step < top; n++) {
-      const y = yOf(n * step), full = n % 2 === 0;
-      g.beginPath(); g.moveTo(tw, y); g.lineTo(tw - (full ? 9 : 5), y); g.stroke();
-      if (full && Math.abs(y - mid) > 26) g.fillText(Number((n * step).toFixed(1)), tw - 14, y);
-    }
-    const yt = yOf(target), band = Math.max(3, state.tolerance * pc);
-    g.fillStyle = css.good; g.fillRect(tw - 4, yt - band, 4, band * 2);
-    g.fillStyle = tuned ? css.lock : css.you; tri([tw, yt], [tw + 9, yt - 7], [tw + 9, yt + 7]); g.fill();
-    const x0 = right + 6;
-    // Finely divided scales are too dense to name every step
-    const gap = Math.abs(centsBetween(scale.hz(live.index), scale.hz(live.index + 1))) * pc, every = Math.max(1, Math.ceil(17 / gap));
-    for (let i = live.index - 14; i <= live.index + 14; i++) {
-      const hz = scale.hz(i), y = yOf(hz);
-      if (y < -14 || y > h + 14) continue;
-      g.strokeStyle = g.fillStyle = css.ink;
-      g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + 9, y); g.stroke();
-      if (Math.abs(y - mid) > 26 && (i - live.index) % every === 0) canvasNote(scale.note(i), x0 + 15, y);
-    }
-    // Trend: where your pitch will be in half a second if it keeps drifting
-    const seen = trace.filter((p) => p.c !== null && p.index === live.index && now - p.t < 0.6);
-    if (live.active && seen.length > 12) {
-      const half = seen.length >> 1, mean = (l) => l.reduce((s, p) => s + p.c, 0) / l.length;
-      const drift = ((mean(seen.slice(half)) - mean(seen.slice(0, half))) / 0.3) * 0.5;
-      if (Math.abs(drift) > 4) {
-        const y = mid - Math.max(-90, Math.min(90, drift)) * pc * 2, s = Math.sign(drift);
-        g.strokeStyle = g.fillStyle = css.ink; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(x0 + 4, mid); g.lineTo(x0 + 4, y); g.stroke(); tri([x0, y], [x0 + 8, y], [x0 + 4, y - s * 7]); g.fill();
-      }
-    }
-    g.restore();
+  // The ruler shares its scale with the circles, so the marker is always under the middle of yours
+  g.fillStyle = css.bg; g.fillRect(0, base, w, RULER);
+  g.fillStyle = css.good; g.fillRect(x(-state.tolerance), base + 6, x(state.tolerance) - x(-state.tolerance), 12);
+  g.strokeStyle = css.ink; g.lineWidth = 1.5; g.font = font(11, 600); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let c = -50; c <= 50; c += 5) {
+    const big = c % 25 === 0;
+    g.globalAlpha = big ? 1 : 0.55;
+    g.beginPath(); g.moveTo(x(c), base + 6); g.lineTo(x(c), base + (big ? 18 : c % 10 ? 10 : 14)); g.stroke();
   }
   g.globalAlpha = 1;
-}
-/** A note name on a canvas, with drawn accidentals so no font has to supply them. */
-function canvasNote(note, x, y) {
-  const p = nameParts(note, state.naming), text = '↓'.repeat(Math.max(0, -p.arrows)) + '↑'.repeat(Math.max(0, p.arrows)) + p.name;
-  g.textAlign = 'left'; g.font = font(p.name.length > 1 ? 14 : 16, 700); g.fillText(text, x, y + 1);
-  let at = x + g.measureText(text).width + 1.5;
-  g.lineWidth = 1.3;
-  for (let k = 0; k < Math.abs(p.acc); k++) {
-    g.beginPath();
-    if (p.acc > 0) { for (const d of [2, 5]) { g.moveTo(at + d, y - 6); g.lineTo(at + d, y + 5); } for (const d of [-2.5, 2]) { g.moveTo(at, y + d + 0.7); g.lineTo(at + 7, y + d - 0.7); } } else { g.moveTo(at + 1, y - 8); g.lineTo(at + 1, y + 4); g.bezierCurveTo(at + 8, y, at + 5, y - 5, at + 1, y - 1.5); }
-    g.stroke(); at += 8;
-  }
-  g.font = font(11, 600); g.fillText(p.octave, at, y + 4);
+  const eq = on ? scale.equalOffset(live.index) : 0, showEq = Math.abs(eq) > 0.05 && Math.abs(eq) < HALF;
+  g.fillStyle = css.soft;
+  for (const c of [-50, -25, 0, 25, 50]) if (!showEq || Math.abs(x(c) - x(eq)) > 34) g.fillText(c ? signed(c, 0) : '0', Math.max(20, Math.min(w - 20, x(c))), base + 28);
+  if (showEq) { g.fillStyle = css.ink; g.beginPath(); g.moveTo(x(eq), base + 14); g.lineTo(x(eq) - 5, base + 21); g.lineTo(x(eq) + 5, base + 21); g.fill(); g.fillText('equal', x(eq), base + 28.5); }
+  if (on) { g.globalAlpha = dim; g.fillStyle = mine; g.beginPath(); g.roundRect(you - 2.5, base + 1, 5, 22, 2.5); g.fill(); g.globalAlpha = 1; }
 }
 
 const phases = [0, 0, 0];
@@ -597,20 +527,23 @@ const onDial = (turn, r) => [r * Math.sin(turn * 2 * Math.PI), -r * Math.cos(tur
 const DIAL = 80;
 function buildOctave() {
   const line = (turn, r1, r2) => `M${onDial(turn, r1).join(' ')}L${onDial(turn, r2).join(' ')}`;
-  const ticks = Array.from({ length: 48 }, (_, i) => line(i / 48, DIAL, DIAL - (i % 4 ? 3 : 6))).join('');
-  const nums = Array.from({ length: 12 }, (_, i) => { const [x, y] = onDial(i / 12, DIAL - 13); return `<text class="semi" x="${x}" y="${y}">${i}</text>`; }).join('');
-  // Ratios are waypoints. The octave lands back on the unison at the top.
+  const semis = Array.from({ length: 12 }, (_, i) => line(i / 12, DIAL - 6, DIAL - 10)).join('');
+  // The octave lands back on the unison at the top.
   const dots = RATIOS.filter((r) => r.b !== 1 || r.a === 1).map((r) => {
-    const [x, y] = onDial(r.cents / 1200, DIAL), size = Math.max(2, 7.5 - 0.62 * Math.log2(r.a * r.b)), q = size * 0.28;
+    const [x, y] = onDial(r.cents / 1200, DIAL), size = Math.max(1.5, 5.5 - 0.5 * Math.log2(r.a * r.b));
     const [lx, ly] = onDial(r.cents / 1200, DIAL + 13);
-    return `<path class="dot" data-r="${ratioLabel(r)}" transform="translate(${x} ${y})" d="M0-${size}L${q}-${q}L${size} 0L${q} ${q}L0 ${size}L-${q} ${q}L-${size} 0L-${q}-${q}Z"/>`
-      + (LABELS.has(ratioLabel(r)) ? `<text class="lab" x="${lx}" y="${ly}">${ratioLabel(r)}</text>` : '');
+    return `<circle class="dot" data-r="${ratioLabel(r)}" cx="${x}" cy="${y}" r="${size.toFixed(2)}"/>`
+      + (LABELS.has(ratioLabel(r)) ? `<text x="${lx}" y="${ly}">${ratioLabel(r)}</text>` : '');
   }).join('');
-  $('octave').innerHTML = `<svg viewBox="-104 -100 208 200" aria-hidden="true"><circle class="range" r="${DIAL / 2}"/><circle class="ring" r="${DIAL}"/><path class="ring" d="${ticks}"/>${nums}${dots}<g id="me" visibility="hidden"><path class="bearing" d="M0-12V-58M-6-50L0-60L6-50M0-68V-78M0 12V58M0 68V78"/></g><path class="plane" d="M0-9V9M-10 0H10M-4 7H4"/></svg>`;
+  $('octave').innerHTML = `<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="ring" r="${DIAL}"/><path class="semi" d="${semis}"/><path class="swept" id="swept"/>${dots}<circle class="me" id="me" r="6" visibility="hidden"/></svg>`;
 }
+/** Fill the arc from the root to where you are. */
 function sweep(cents) {
   $('me').setAttribute('visibility', cents === null ? 'hidden' : 'visible');
-  if (cents !== null) $('me').setAttribute('transform', `rotate(${((cents * 360) / 1200).toFixed(2)})`);
+  if (cents === null) { $('swept').setAttribute('d', ''); return; }
+  const turn = cents / 1200, [x, y] = onDial(turn, DIAL), [hx, hy] = onDial(turn / 2, DIAL), way = turn < 0 ? 0 : 1;
+  $('me').setAttribute('cx', x); $('me').setAttribute('cy', y);
+  $('swept').setAttribute('d', `M0 ${-DIAL}A${DIAL} ${DIAL} 0 0 ${way} ${hx} ${hy}A${DIAL} ${DIAL} 0 0 ${way} ${x} ${y}`);
 }
 
 let nextInterval = 0;
@@ -624,8 +557,7 @@ function renderIntervals(force) {
     sweep(null);
     if (force || $('iv-name')._html !== 'Play against the root') {
       setHTML($('iv-name'), 'Play against the root');
-      setHTML($('iv-cents'), '–');
-      setHTML($('iv-near'), '');
+      setHTML($('iv-cents'), '');
       setHTML($('ratios'), [[5, 4], [4, 3], [3, 2]].map(([a, b]) => { const r = RATIOS.find((x) => x.a === a && x.b === b); return `<li><b>${a}/${b}</b><span>${r.name}</span><span>${r.cents.toFixed(1)} ¢</span></li>`; }).join(''));
       setHTML($('compare'), compareHTML(null));
       $('octave').querySelectorAll('.hit').forEach((d) => d.classList.remove('hit'));
@@ -638,9 +570,8 @@ function renderIntervals(force) {
   nextInterval = now + 0.12;
   setHTML($('iv-name'), d.name);
   const oct = d.octaves ? `, ${Math.abs(d.octaves)} octave${Math.abs(d.octaves) > 1 ? 's' : ''} ${d.octaves > 0 ? 'up' : 'down'}` : '';
-  setHTML($('iv-cents'), `${d.cents.toFixed(1).replace(/^-(0\.0)$/, '$1').replace('-', '−')}<small> cents${oct}</small>`);
+  setHTML($('iv-cents'), `${d.cents.toFixed(1).replace(/^-(0\.0)$/, '$1').replace('-', '−')}<small>cents${oct}</small>`);
   setHTML($('ratios'), d.near.map((r) => `<li><b>${ratioLabel(r)}</b><span>${r.name}</span><span class="${Math.abs(r.off) <= state.tolerance ? 'ok' : ''}">${Math.abs(r.off) <= state.tolerance ? 'on it' : signed(r.off) + ' ¢'}</span></li>`).join(''));
-  setHTML($('iv-near'), `<small>Nearest</small><b>${ratioLabel(d.near[0])}</b>`);
   const best = d.near[0].a === 2 && d.near[0].b === 1 ? '1/1' : ratioLabel(d.near[0]);
   $('octave').querySelectorAll('.dot').forEach((dot) => dot.classList.toggle('hit', dot.dataset.r === best));
   setHTML($('compare'), compareHTML(d));
@@ -821,28 +752,9 @@ function setBpm(v) {
 }
 function renderTempo() {
   if (document.activeElement !== $('bpm')) $('bpm').value = state.bpm;
-  setHTML($('mark'), `<small>${tempoMark(state.bpm)}</small><b>${metro.playing && bar ? bar : state.beats}</b><small>${metro.playing && bar ? 'bar' : state.beats === 1 ? 'beat' : 'beats'}</small>`);
+  $('tempo').value = state.bpm;
+  setHTML($('mark'), metro.playing && bar ? `${tempoMark(state.bpm)}, bar ${bar}` : tempoMark(state.bpm));
   setHTML($('beat-ms'), `${Math.round(60000 / state.bpm)} ms`);
-  if (state.tab === 'metronome') drawTape();
-}
-// Tempo is a speed tape, with the Italian markings as its speed bugs.
-const TAPE = 3.1; // pixels per beat per minute
-function drawTape() {
-  const [w, h] = fit($('tempo')), mid = h / 2, y = (v) => mid - (v - state.bpm) * TAPE, edge = 42;
-  g.fillStyle = css.well; g.beginPath(); g.roundRect(0, 0, w, h, 12); g.fill(); g.save(); g.clip();
-  g.textBaseline = 'middle'; g.lineWidth = 1.5;
-  for (let v = MIN_BPM; v <= MAX_BPM; v++) {
-    if (y(v) < -10 || y(v) > h + 10) continue;
-    g.strokeStyle = g.fillStyle = css.ink;
-    if (v % 5 === 0) { g.beginPath(); g.moveTo(edge, y(v)); g.lineTo(edge - (v % 10 ? 4 : 8), y(v)); g.stroke(); }
-    if (v % 20 === 0 && Math.abs(y(v) - mid) > 32) { g.font = font(13, 600); g.textAlign = 'right'; g.fillText(v, edge - 11, y(v)); }
-    if (v === MIN_BPM || tempoMark(v) !== tempoMark(v - 1)) {
-      g.fillStyle = css.soft; g.font = font(10, 600); g.textAlign = 'left';
-      tri([edge + 1, y(v)], [edge + 7, y(v) - 4], [edge + 7, y(v) + 4]); g.fill();
-      if (Math.abs(y(v) - mid) > 29) g.fillText(tempoMark(v), edge + 10, y(v) + 0.5);
-    }
-  }
-  g.restore();
 }
 function buildMetro() {
   $('metro-options').replaceChildren(...OPTIONS.map(([label, , change]) => {
@@ -1013,7 +925,7 @@ function buildSheet() {
 /* ---------- explanations ---------- */
 
 const TIPS = {
-  cents: () => 'Cents from the target note, 100 to a semitone. The horizon drops when you’re sharp and rises when you’re flat. On the bottom scale each dot is 2.5 cents.',
+  cents: () => 'Cents from the target note, 100 to a semitone. The crimson circle sits to the left when you’re flat and to the right when you’re sharp. Each small mark is 5 cents.',
   hearing: () => 'The frequency you are playing right now, in vibrations per second.',
   target: () => `Where this note sits in ${scale.name} with A4 at ${state.a4} Hz.`,
   third: () => (state.transpose !== 'C' ? 'The note that actually sounds. The big note is what you read on the page.' : 'How far you are from plain equal temperament, whatever tuning you have chosen.'),
@@ -1023,9 +935,9 @@ const TIPS = {
     partials: 'Bars show how strong each overtone is. The number under each says how many cents it sits from an exact multiple of the first. Stiff strings stretch sharp.',
   }[state.panel]),
   ivcents: () => 'The exact size of the interval from the root to you, folded into one octave.',
-  octave: () => 'Every star is a pure ratio. Bigger stars are simpler ratios, which sound smoother. Inner numbers count semitones. The arrow points to where you are, and one full turn is an octave.',
+  octave: () => 'Every dot is a pure ratio. Bigger dots are simpler ratios, which sound smoother. The arc runs from the root to you, and one full turn is an octave.',
   clickspeaker: () => 'The microphone is off so the click can use your main speaker. With headphones on, turn it back on at the top.',
-  mark: () => 'Drag the tape to change tempo. The circle is one bar. Tap a beat to change its accent, from strong to silent. Cross-rhythm adds a second even pulse across the bar. Quiet bars go silent to test your inner pulse.',
+  mark: () => 'The circle is one bar. Tap a beat to change its accent, from strong to silent. Cross-rhythm adds a second even pulse across the bar. Quiet bars go silent to test your inner pulse.',
   compare: () => 'How wide the same interval is in each tuning, with your distance from it underneath.',
 };
 let tipTimer;
@@ -1080,12 +992,7 @@ $('volume').oninput = (e) => { state.volume = Number(e.target.value); save(); dr
 $('metro-play').onclick = toggleMetro;
 holdable($('bpm-down'), () => setBpm(state.bpm - 1));
 holdable($('bpm-up'), () => setBpm(state.bpm + 1));
-let grip = null;
-$('tempo').addEventListener('pointerdown', (e) => { grip = { y: e.clientY, bpm: state.bpm }; $('bpm').blur(); $('tempo').setPointerCapture(e.pointerId); });
-$('tempo').addEventListener('pointermove', (e) => { if (grip) setBpm(grip.bpm + (e.clientY - grip.y) / TAPE); });
-for (const e of ['pointerup', 'pointercancel']) $('tempo').addEventListener(e, () => { grip = null; });
-window.addEventListener('resize', () => renderTempo());
-document.fonts?.ready.then(() => renderTempo());
+$('tempo').oninput = (e) => setBpm(Number(e.target.value));
 $('bpm').onchange = (e) => { const v = parseFloat(e.target.value.replace(',', '.')); e.target.blur(); setBpm(v); };
 $('tap').addEventListener('pointerdown', (e) => {
   taps.push(e.timeStamp / 1000);
@@ -1109,7 +1016,7 @@ function frame(ms) {
   if (metro.playing) showBeats();
   if (state.tab === 'tune') {
     renderTune(now);
-    drawFlight(now, dt);
+    drawMeter(now, dt);
     ({ trace: drawTrace, strobe: drawStrobe, partials: drawPartials })[state.panel](now, dt);
   } else {
     document.body.classList.remove('intune');
