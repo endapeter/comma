@@ -919,6 +919,7 @@ document.addEventListener('click', (e) => {
 
 function showTab(tab) {
   state.tab = tab; save();
+  root.dataset.tab = tab;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   for (const t of ['tune', 'intervals', 'drone', 'metronome']) $(`view-${t}`).hidden = t !== tab;
   renderAll();
