@@ -376,7 +376,7 @@ const canvas = $('canvas');
 const g = canvas.getContext('2d');
 let css = {};
 function readColors() {
-  const s = getComputedStyle(root);
+  const s = getComputedStyle(canvas); // the display has its own colors
   for (const k of ['ink', 'you', 'good', 'line', 'soft', 'well', 'tuned', 'lock']) css[k] = s.getPropertyValue('--' + k).trim();
 }
 function fit() {
@@ -495,23 +495,22 @@ function buildRings() {
   $('target').insertAdjacentHTML('afterbegin', svg);
 }
 
-const DIAL = 78;
+const DIAL = 76;
 function buildOctave() {
-  const semis = Array.from({ length: 12 }, (_, i) => { const [a, b] = onDial(i / 12, DIAL - 9), [c, d] = onDial(i / 12, DIAL - 6); return `<path class="semi" d="M${a} ${b}L${c} ${d}"/>`; }).join('');
   // The octave lands back on the unison at the top.
   const dots = RATIOS.filter((r) => r.b !== 1 || r.a === 1).map((r) => {
     const [x, y] = onDial(r.cents / 1200, DIAL), size = Math.max(1.6, 6 - 0.55 * Math.log2(r.a * r.b));
-    const [lx, ly] = onDial(r.cents / 1200, DIAL + 14);
+    const [lx, ly] = onDial(r.cents / 1200, DIAL + 16);
     return `<circle class="dot" data-r="${ratioLabel(r)}" cx="${x}" cy="${y}" r="${size.toFixed(2)}"/>`
       + (LABELS.has(ratioLabel(r)) ? `<text class="lab" x="${lx}" y="${ly}">${ratioLabel(r)}</text>` : '');
   }).join('');
-  $('octave').innerHTML = `<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="track" r="${DIAL}"/>${semis}<path class="swept" id="swept"/>${dots}<circle class="me" id="me" r="5.500" visibility="hidden"/></svg>`;
+  $('octave').innerHTML = `<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="groove-lip" r="${DIAL}" cy="1.6"/><circle class="groove" r="${DIAL}"/><circle class="groove-shade" r="${DIAL + 6}" cy="1"/><path class="swept" id="swept"/>${dots}<g id="me" visibility="hidden"><circle class="ball-side" cx="0" cy="2.2" r="8.5"/><circle class="ball" cx="0" cy="0" r="8.5"/><circle class="shine" cx="-2.2" cy="-2.6" r="2.4"/></g></svg>`;
 }
 function sweep(cents) {
   $('me').setAttribute('visibility', cents === null ? 'hidden' : 'visible');
   if (cents === null) { $('swept').setAttribute('d', ''); return; }
   const turn = cents / 1200, [x, y] = onDial(turn, DIAL);
-  $('me').setAttribute('cx', x); $('me').setAttribute('cy', y);
+  $('me').setAttribute('transform', `translate(${x} ${y})`);
   const [hx, hy] = onDial(turn / 2, DIAL), way = turn < 0 ? 0 : 1;
   $('swept').setAttribute('d', `M0 ${-DIAL}A${DIAL} ${DIAL} 0 0 ${way} ${hx} ${hy}A${DIAL} ${DIAL} 0 0 ${way} ${x} ${y}`);
 }
@@ -633,7 +632,7 @@ function renderDrone() {
   $('droning').hidden = !drone.playing;
   setHTML($('chord'), [0, ...STACK.filter((s) => state.stack.includes(s.id)).map((s) => centsBetween(droneRoot(), stackHz(s)))].map((c) => {
     const [x, y] = onDial(c / 1200, 90);
-    return `<path class="spoke" d="M0 0L${x} ${y}"/><circle class="tone" cx="${x}" cy="${y}" r="6"/>`;
+    return `<path class="spoke" d="M0 0L${x} ${y}"/><circle class="tone" cx="${x}" cy="${y}" r="5"/>`;
   }).join(''));
   setHTML($('oct'), `Octave ${n.octave}`);
   $('volume').value = state.volume;
@@ -737,7 +736,7 @@ function buildMetro() {
 }
 const place = (el, turn) => { const [x, y] = onDial(turn, 1); el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
 /** The polygon that joins n even beats around the bar. */
-const INNER = 82; // the second pulse sits just inside the bar
+const INNER = 78; // the second pulse sits just inside the bar
 const shape = (n, r, cls) => (n > 1 ? `<path class="shape ${cls}" d="M${Array.from({ length: n }, (_, i) => onDial(i / n, r).join(' ')).join('L')}Z"/>` : '');
 let hand = null;
 /** Turn the hand from one beat to the next in the time that beat lasts. */
@@ -919,7 +918,6 @@ document.addEventListener('click', (e) => {
 
 function showTab(tab) {
   state.tab = tab; save();
-  root.dataset.tab = tab;
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   for (const t of ['tune', 'intervals', 'drone', 'metronome']) $(`view-${t}`).hidden = t !== tab;
   renderAll();

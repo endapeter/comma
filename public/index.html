@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Comma</title>
 <meta name="description" content="A tuner for musicians and theorists: temperaments, pure intervals, strobe, overtones and drones.">
-<meta name="theme-color" content="#ffcfa3">
+<meta name="theme-color" content="#ffc491">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -52,16 +52,16 @@
         <div class="et" id="et"><i></i>equal</div>
         <div class="pin" id="pin"></div>
       </div>
-      <div class="stats">
-        <button data-tip="hearing"><small>Hearing</small><b id="s-hz">–</b></button>
-        <button data-tip="target"><small>Target</small><b id="s-target">–</b></button>
-        <button data-tip="third" id="s-third"><small id="s-third-l">vs equal</small><b id="s-third-v">–</b></button>
+      <div class="seg" role="tablist" id="panels">
+        <button role="tab" data-panel="trace">Trace</button>
+        <button role="tab" data-panel="strobe">Strobe</button>
+        <button role="tab" data-panel="partials">Partials</button>
       </div>
-      <div class="panel tile">
-        <div class="seg" role="tablist" id="panels">
-          <button role="tab" data-panel="trace">Trace</button>
-          <button role="tab" data-panel="strobe">Strobe</button>
-          <button role="tab" data-panel="partials">Partials</button>
+      <div class="panel screen">
+        <div class="stats">
+          <button data-tip="hearing"><small>Hearing</small><b id="s-hz">–</b></button>
+          <button data-tip="target"><small>Target</small><b id="s-target">–</b></button>
+          <button data-tip="third" id="s-third"><small id="s-third-l">vs equal</small><b id="s-third-v">–</b></button>
         </div>
         <button class="panel-note" id="panel-note" data-tip="panel"></button>
         <canvas id="canvas" role="img"></canvas>
@@ -78,9 +78,9 @@
           </div>
         </div>
       </div>
-      <ul class="ratios tile" id="ratios" aria-label="Nearest pure ratios"></ul>
+      <ul class="ratios screen" id="ratios" aria-label="Nearest pure ratios"></ul>
       <button class="compare" id="compare" data-tip="compare"></button>
-      <div class="tile root">
+      <div class="root">
         <div class="root-row">
           <div><small>Root</small><b id="root-name" class="root-name"></b></div>
           <button id="root-capture" class="action">Use the note I’m playing</button>
@@ -92,8 +92,8 @@
     <section id="view-drone" class="view" aria-label="Drone" hidden>
       <div class="drone-top">
         <button id="play" class="play dial" aria-pressed="false">
-          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="wave" r="62"/><circle class="wave" r="62"/><circle class="track" r="90"/><g id="chord"></g><circle class="hub" r="62"/></svg>
-          <span class="centre"><span id="play-note"></span><em id="play-word">Play</em></span>
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="wave" r="62"/><circle class="wave" r="62"/><circle class="groove-lip" r="90" cy="1.6"/><circle class="groove" r="90"/><circle class="groove-shade" r="96" cy="1"/><g id="chord"></g></svg>
+          <span class="centre puck"><span id="play-note"></span><em id="play-word">Play</em></span>
         </button>
         <div class="drone-side">
           <div class="stepper"><button id="oct-down" aria-label="Octave down">−</button><span id="oct"></span><button id="oct-up" aria-label="Octave up">+</button></div>
@@ -103,7 +103,7 @@
       </div>
       <p class="hint" id="drone-hint" role="status" hidden></p>
       <div class="pads" id="drone-pads" role="group" aria-label="Drone root"></div>
-      <div class="tile stacker">
+      <div class="stacker">
         <div class="stack-head"><h3>Stack on top</h3><div class="seg" id="drone-tuning" role="group" aria-label="Interval tuning"></div></div>
         <div class="stack" id="stack"></div>
       </div>
@@ -112,7 +112,7 @@
     <section id="view-metronome" class="view" aria-label="Metronome" hidden>
       <div class="stage" id="metro-top">
         <div class="dial">
-          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="bar" r="100"/><g id="shapes"></g><circle class="veil" r="40"/><g id="hand" class="hand"><circle cy="-100" r="5"/></g></svg>
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="groove-lip" r="100" cy="1.6"/><circle class="groove" r="100"/><circle class="groove-shade" r="106" cy="1"/><g id="shapes"></g><g id="hand" class="hand"><circle class="ball-side" cx="0" cy="-97.8" r="6"/><circle class="ball" cx="0" cy="-100" r="6"/><circle class="shine" cx="-2.2" cy="-102.6" r="1.7"/></g></svg>
           <div class="centre">
             <input id="bpm" inputmode="numeric" enterkeyhint="done" aria-label="Beats per minute">
             <button class="mark" id="mark" data-tip="mark"></button>
