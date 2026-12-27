@@ -274,7 +274,7 @@ const g = canvas.getContext('2d');
 let css = {};
 function readColors() {
   const s = getComputedStyle(root);
-  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'target', 'solid', 'well']) css[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'target', 'on-target']) css[k] = s.getPropertyValue('--' + k).trim();
 }
 function fit() {
   const dpr = Math.min(3, devicePixelRatio || 1);
@@ -303,7 +303,7 @@ function drawTrace(now) {
   }
   while (trace.length && now - trace[0].t > span) trace.shift();
   g.strokeStyle = document.body.classList.contains('intune') ? css.ink : css.you;
-  g.lineWidth = 3.5; g.lineJoin = g.lineCap = 'round';
+  g.lineWidth = 2.75; g.lineJoin = g.lineCap = 'round';
   g.beginPath();
   let last = null;
   for (const p of trace) {
@@ -338,8 +338,7 @@ function drawStrobe(now, dt) {
     g.save();
     g.beginPath(); g.roundRect(0, y, w, bh, 10); g.clip();
     g.fillStyle = css.target; g.fillRect(0, y, w, bh);
-    g.fillStyle = on ? css.solid : css.line;
-    if (root.dataset.theme === 'stage' && on) g.fillStyle = '#3b1238';
+    g.fillStyle = on ? css['on-target'] : css.line;
     for (let i = -1; i <= count; i++) g.fillRect((i + phases[b]) * cell, y, cell / 2, bh);
     g.restore();
   }
@@ -416,7 +415,7 @@ function renderIntervals(force) {
   nextInterval = now + 0.12;
   setHTML($('iv-name'), d.name);
   const oct = d.octaves ? `, ${Math.abs(d.octaves)} octave${Math.abs(d.octaves) > 1 ? 's' : ''} ${d.octaves > 0 ? 'up' : 'down'}` : '';
-  setHTML($('iv-cents'), `${d.cents.toFixed(1)} cents${oct}`);
+  setHTML($('iv-cents'), `${d.cents.toFixed(1).replace(/^-(0\.0)$/, "$1").replace("-", "−")} cents${oct}`);
   setHTML($('ratios'), d.near.map((r) => `<li><b>${ratioLabel(r)}</b><span>${r.name}</span><span class="${Math.abs(r.off) <= state.tolerance ? 'ok' : ''}">${Math.abs(r.off) <= state.tolerance ? 'on it' : signed(r.off) + ' ¢'}</span></li>`).join(''));
   const best = ratioLabel(d.near[0]);
   $('octave').querySelectorAll('.dot').forEach((dot) => dot.classList.toggle('hit', dot.dataset.r === best));

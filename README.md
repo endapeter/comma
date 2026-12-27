@@ -18,4 +18,4 @@ npm test    # pitch accuracy and tuning math
 - `public/js/drone.js` plays the drone
 - `public/js/app.js` connects it all to the screen
 
-Fonts: Bagel Fat One and Figtree, both under the SIL Open Font License (see `public/fonts`).
+Fonts: Newsreader (notes, intervals, ratios) and Figtree (measurements, controls), both under the SIL Open Font License (see `public/fonts`).
