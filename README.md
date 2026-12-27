@@ -19,4 +19,4 @@ npm test    # pitch accuracy and tuning math
 - `public/js/metronome.js` schedules the clicks
 - `public/js/app.js` connects it all to the screen
 
-Font: Figtree, under the SIL Open Font License (see `public/fonts`).
+Font: Archivo, under the SIL Open Font License (see `public/fonts`).

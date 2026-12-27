@@ -377,7 +377,7 @@ const g = canvas.getContext('2d');
 let css = {};
 function readColors() {
   const s = getComputedStyle(root);
-  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'well', 'on-target', 'tuned']) css[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'well', 'tuned', 'lock']) css[k] = s.getPropertyValue('--' + k).trim();
 }
 function fit() {
   const dpr = Math.min(3, devicePixelRatio || 1);
@@ -389,7 +389,7 @@ function fit() {
   g.clearRect(0, 0, w, h);
   return [w, h];
 }
-const font = (px, w = 700) => `${w} ${px}px Figtree, sans-serif`;
+const font = (px, w = 700) => `${w} ${px}px Archivo, sans-serif`;
 
 function drawTrace(now) {
   const [w, h] = fit();
@@ -405,7 +405,7 @@ function drawTrace(now) {
     if (c % 50 === 0) g.fillText(c > 0 ? '+50' : c < 0 ? '−50' : '0', left - 5, y(c));
   }
   while (trace.length && now - trace[0].t > span) trace.shift();
-  g.strokeStyle = document.body.classList.contains('intune') ? css.tuned : css.you;
+  g.strokeStyle = document.body.classList.contains('intune') ? css.lock : css.you;
   g.lineWidth = 2; g.lineJoin = g.lineCap = 'round';
   g.beginPath();
   let last = null;
@@ -441,7 +441,7 @@ function drawStrobe(now, dt) {
     g.save();
     g.beginPath(); g.rect(0, y, w, bh); g.clip();
     g.fillStyle = css.well; g.fillRect(0, y, w, bh);
-    g.fillStyle = on ? css['on-target'] : css.line;
+    g.fillStyle = on ? css.ink : css.line;
     for (let i = -1; i <= count; i++) g.fillRect((i + phases[b]) * cell, y, cell / 2, bh);
     g.restore();
   }
@@ -480,16 +480,40 @@ function drawPartials(now) {
 /* ---------- intervals view ---------- */
 
 const rootHz = () => (capturedRoot ? capturedRoot : scale.hz(scale.fromMidi(state.rootMidi)));
-const LABELS = new Set(['1/1', '5/4', '4/3', '3/2', '5/3', '2/1']);
+const LABELS = new Set(['1/1', '9/8', '6/5', '5/4', '4/3', '7/5', '3/2', '8/5', '5/3', '7/4', '15/8']);
 const ratioLabel = (r) => `${r.a}/${r.b}`;
 
+/** A point on a dial of radius r, starting at the top; turn 1 is a full circle. */
+const onDial = (turn, r) => [r * Math.sin(turn * 2 * Math.PI), -r * Math.cos(turn * 2 * Math.PI)].map((v) => Number(v.toFixed(3)));
+
+/** Rings around the target and around you. Their spacing matches, so they only settle when both line up. */
+function buildRings() {
+  const n = 17;
+  const rings = Array.from({ length: n }, (_, i) => `<circle r="${50 + i * 4.2}" opacity="${((1 - i / n) ** 1.3).toFixed(2)}"/>`).join('');
+  const svg = `<svg class="rings" viewBox="-50 -50 100 100" stroke-width=".9" aria-hidden="true">${rings}</svg>`;
+  $('you').innerHTML = svg;
+  $('target').insertAdjacentHTML('afterbegin', svg);
+}
+
+const DIAL = 78;
 function buildOctave() {
-  const dots = RATIOS.map((r) => {
-    const size = Math.max(5, 19 - 1.9 * Math.log2(r.a * r.b));
-    return `<i class="dot" data-r="${ratioLabel(r)}" style="left:${r.cents / 12}%;width:${size}px;height:${size}px"></i>`
-      + (LABELS.has(ratioLabel(r)) ? `<span class="lab" style="left:${r.cents / 12}%">${ratioLabel(r)}</span>` : '');
+  const semis = Array.from({ length: 12 }, (_, i) => { const [a, b] = onDial(i / 12, DIAL - 9), [c, d] = onDial(i / 12, DIAL - 6); return `<path class="semi" d="M${a} ${b}L${c} ${d}"/>`; }).join('');
+  // The octave lands back on the unison at the top.
+  const dots = RATIOS.filter((r) => r.b !== 1 || r.a === 1).map((r) => {
+    const [x, y] = onDial(r.cents / 1200, DIAL), size = Math.max(1.6, 6 - 0.55 * Math.log2(r.a * r.b));
+    const [lx, ly] = onDial(r.cents / 1200, DIAL + 14);
+    return `<circle class="dot" data-r="${ratioLabel(r)}" cx="${x}" cy="${y}" r="${size.toFixed(2)}"/>`
+      + (LABELS.has(ratioLabel(r)) ? `<text class="lab" x="${lx}" y="${ly}">${ratioLabel(r)}</text>` : '');
   }).join('');
-  $('octave').innerHTML = `<span class="in"><i class="bar"></i>${dots}<i class="me" id="me" hidden></i></span>`;
+  $('octave').innerHTML = `<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="track" r="${DIAL}"/>${semis}<path class="swept" id="swept"/>${dots}<circle class="me" id="me" r="5.500" visibility="hidden"/></svg>`;
+}
+function sweep(cents) {
+  $('me').setAttribute('visibility', cents === null ? 'hidden' : 'visible');
+  if (cents === null) { $('swept').setAttribute('d', ''); return; }
+  const turn = cents / 1200, [x, y] = onDial(turn, DIAL);
+  $('me').setAttribute('cx', x); $('me').setAttribute('cy', y);
+  const [hx, hy] = onDial(turn / 2, DIAL), way = turn < 0 ? 0 : 1;
+  $('swept').setAttribute('d', `M0 ${-DIAL}A${DIAL} ${DIAL} 0 0 ${way} ${hx} ${hy}A${DIAL} ${DIAL} 0 0 ${way} ${x} ${y}`);
 }
 
 let nextInterval = 0;
@@ -499,9 +523,8 @@ function renderIntervals(force) {
   const showing = live.hz > 0 && (live.active || now - live.lastHeard < 6) && live.index !== null;
   $('root-capture').disabled = !live.active && !!mic;
   setHTML($('root-capture'), mic ? 'Use the note I’m playing' : 'Turn on microphone');
-  const me = $('me');
   if (!showing) {
-    me.hidden = true;
+    sweep(null);
     if (force || $('iv-name')._html !== 'Play against the root') {
       setHTML($('iv-name'), 'Play against the root');
       setHTML($('iv-cents'), 'The interval you make shows up here');
@@ -512,15 +535,14 @@ function renderIntervals(force) {
     return;
   }
   const d = describeInterval(rootHz(), live.hz);
-  me.hidden = false;
-  me.style.left = `${Math.max(-2, Math.min(102, d.cents / 12))}%`;
+  sweep(d.cents);
   if (!force && now < nextInterval) return;
   nextInterval = now + 0.12;
   setHTML($('iv-name'), d.name);
   const oct = d.octaves ? `, ${Math.abs(d.octaves)} octave${Math.abs(d.octaves) > 1 ? 's' : ''} ${d.octaves > 0 ? 'up' : 'down'}` : '';
-  setHTML($('iv-cents'), `${d.cents.toFixed(1).replace(/^-(0\.0)$/, "$1").replace("-", "−")} cents${oct}`);
+  setHTML($('iv-cents'), `<b>${d.cents.toFixed(1).replace(/^-(0\.0)$/, '$1').replace('-', '−')}</b> cents${oct}`);
   setHTML($('ratios'), d.near.map((r) => `<li><b>${ratioLabel(r)}</b><span>${r.name}</span><span class="${Math.abs(r.off) <= state.tolerance ? 'ok' : ''}">${Math.abs(r.off) <= state.tolerance ? 'on it' : signed(r.off) + ' ¢'}</span></li>`).join(''));
-  const best = ratioLabel(d.near[0]);
+  const best = d.near[0].a === 2 && d.near[0].b === 1 ? '1/1' : ratioLabel(d.near[0]);
   $('octave').querySelectorAll('.dot').forEach((dot) => dot.classList.toggle('hit', dot.dataset.r === best));
   setHTML($('compare'), compareHTML(d));
 }
@@ -609,6 +631,10 @@ function renderDrone() {
   $('play').setAttribute('aria-pressed', !!drone.playing);
   $('play').setAttribute('aria-label', `${drone.playing ? 'Stop' : 'Play'} ${noteText(n)} drone`);
   $('droning').hidden = !drone.playing;
+  setHTML($('chord'), [0, ...STACK.filter((s) => state.stack.includes(s.id)).map((s) => centsBetween(droneRoot(), stackHz(s)))].map((c) => {
+    const [x, y] = onDial(c / 1200, 90);
+    return `<path class="spoke" d="M0 0L${x} ${y}"/><circle class="tone" cx="${x}" cy="${y}" r="6"/>`;
+  }).join(''));
   setHTML($('oct'), `Octave ${n.octave}`);
   $('volume').value = state.volume;
   const pc = mod(state.droneMidi, 12);
@@ -709,18 +735,32 @@ function buildMetro() {
     b.onclick = () => { state.sub = RHYTHMS[i][0]; save(); renderMetro(); };
   });
 }
+const place = (el, turn) => { const [x, y] = onDial(turn, 1); el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
+/** The polygon that joins n even beats around the bar. */
+const INNER = 82; // the second pulse sits just inside the bar
+const shape = (n, r, cls) => (n > 1 ? `<path class="shape ${cls}" d="M${Array.from({ length: n }, (_, i) => onDial(i / n, r).join(' ')).join('L')}Z"/>` : '');
+let hand = null;
+/** Turn the hand from one beat to the next in the time that beat lasts. */
+function turnHand(beat) {
+  const at = 360 / state.beats;
+  hand?.cancel();
+  hand = $('hand').animate([{ transform: `rotate(${beat * at}deg)` }, { transform: `rotate(${(beat + 1) * at}deg)` }], { duration: 60000 / state.bpm, fill: 'forwards' });
+}
 function renderMetro() {
   if (state.against === state.beats) state.against = 0;
   $('beats').replaceChildren(...state.accents.map((level, i) => {
     const b = document.createElement('button');
     b.dataset.level = level;
     b.innerHTML = `<i></i><span>${i + 1}</span>`;
+    place(b, i / state.beats);
     b.setAttribute('aria-label', `Beat ${i + 1}, ${LEVELS[level]}`);
     b.onclick = () => { state.accents = state.accents.map((v, k) => (k === i ? mod(v - 1, 4) : v)); save(); renderMetro(); };
     return b;
   }));
   $('cross').hidden = !state.against;
-  setHTML($('cross'), Array.from({ length: state.against }, (_, k) => `<i style="left:${(100 * k) / state.against}%"></i>`).join(''));
+  setHTML($('cross'), Array.from({ length: state.against }, (_, k) => { const [x, y] = onDial(k / state.against, INNER / 100); return `<i style="--x:${x};--y:${y}"></i>`; }).join(''));
+  setHTML($('shapes'), shape(state.beats, 100, '') + shape(state.against, INNER, 'cross'));
+  $('metro-top').classList.toggle('playing', metro.playing);
   [...$('metro-options').children].forEach((d, i) => setHTML(d.querySelector('b'), OPTIONS[i][1]()));
   [...$('subs').children].forEach((b, i) => b.setAttribute('aria-pressed', RHYTHMS[i][0] === state.sub));
   $('metro-play').setAttribute('aria-pressed', metro.playing);
@@ -748,11 +788,12 @@ function showBeats() {
     if (h.beat === 0) { bar++; renderTempo(); }
     if (state.tab !== 'metronome') continue;
     if (h.cross !== undefined) { pulse($('cross').children[h.cross]); continue; }
+    turnHand(h.beat);
     $('metro-top').classList.toggle('quiet', h.silent);
     [...$('beats').children].forEach((b, i) => b.classList.toggle('on', i === h.beat && !h.silent));
   }
 }
-function pulse(el) { el?.animate?.([{ transform: 'translateX(-50%) scale(1.9)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 220, easing: 'ease-out' }); }
+function pulse(el) { el?.animate?.([{ transform: 'scale(1.9)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' }); }
 
 const taps = [];
 /** Run now, then repeat while held down. */
@@ -856,9 +897,9 @@ const TIPS = {
     partials: 'Bars show how strong each overtone is. The number under each says how many cents it sits from an exact multiple of the first. Stiff strings stretch sharp.',
   }[state.panel]),
   ivcents: () => 'The exact size of the interval from the root to you, folded into one octave.',
-  octave: () => 'Every dot is a pure ratio. Bigger dots are simpler ratios, which sound smoother. The red one is closest to you.',
+  octave: () => 'Every dot is a pure ratio. Bigger dots are simpler ratios, which sound smoother. The arc runs from the root to you, and one full turn is an octave.',
   clickspeaker: () => 'The microphone is off so the click can use your main speaker. With headphones on, turn it back on at the top.',
-  mark: () => 'Tap a beat to change its accent, from strong to silent. Cross-rhythm adds a second even pulse across the bar. Quiet bars go silent to test your inner pulse.',
+  mark: () => 'The circle is one bar. Tap a beat to change its accent, from strong to silent. Cross-rhythm adds a second even pulse across the bar. Quiet bars go silent to test your inner pulse.',
   compare: () => 'How wide the same interval is in each tuning, with your distance from it underneath.',
 };
 let tipTimer;
@@ -943,13 +984,14 @@ function frame(ms) {
     document.body.classList.remove('intune');
     if (state.tab === 'intervals') renderIntervals();
   }
-  const s = getComputedStyle(root).getPropertyValue('--surface').trim();
+  const s = getComputedStyle(root).getPropertyValue('--bg').trim();
   if (s !== themeColor) { themeColor = s; document.querySelector('meta[name=theme-color]').content = s; }
   requestAnimationFrame(frame);
 }
 
 rebuild();
 buildMetro();
+buildRings();
 buildOctave();
 showPanel(state.panel);
 showTab(state.tab);

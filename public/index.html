@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Comma</title>
 <meta name="description" content="A tuner for musicians and theorists: temperaments, pure intervals, strobe, overtones and drones.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#e7e3e8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,7 +15,6 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="look.css">
 </head>
 <body>
 <svg hidden>
@@ -24,8 +23,6 @@
   <symbol id="up" viewBox="0 0 20 36"><path d="M10 31V7M3 14l7-8 7 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="down" viewBox="0 0 20 36"><path d="M10 5v24M3 22l7 8 7-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
-
-<div class="bloom" aria-hidden="true"></div>
 
 <div class="app">
   <header>
@@ -60,7 +57,7 @@
         <button data-tip="target"><small>Target</small><b id="s-target">–</b></button>
         <button data-tip="third" id="s-third"><small id="s-third-l">vs equal</small><b id="s-third-v">–</b></button>
       </div>
-      <div class="panel">
+      <div class="panel tile">
         <div class="seg" role="tablist" id="panels">
           <button role="tab" data-panel="trace">Trace</button>
           <button role="tab" data-panel="strobe">Strobe</button>
@@ -72,28 +69,32 @@
     </section>
 
     <section id="view-intervals" class="view" aria-label="Intervals" hidden>
-      <div class="card root-card">
+      <div class="stage">
+        <div class="dial">
+          <button class="octave" id="octave" data-tip="octave" aria-label="Pure ratios around one octave"></button>
+          <div class="centre">
+            <h2 id="iv-name"></h2>
+            <button class="iv-cents" data-tip="ivcents" id="iv-cents"></button>
+          </div>
+        </div>
+      </div>
+      <ul class="ratios tile" id="ratios" aria-label="Nearest pure ratios"></ul>
+      <button class="compare" id="compare" data-tip="compare"></button>
+      <div class="tile root">
         <div class="root-row">
           <div><small>Root</small><b id="root-name" class="root-name"></b></div>
           <button id="root-capture" class="action">Use the note I’m playing</button>
         </div>
         <div class="pads" id="root-pads" role="group" aria-label="Root note"></div>
       </div>
-      <div class="interval">
-        <h2 id="iv-name"></h2>
-        <button class="iv-cents" data-tip="ivcents" id="iv-cents"></button>
-      </div>
-      <button class="octave" id="octave" data-tip="octave" aria-label="Pure ratios within one octave"></button>
-      <div class="card">
-        <h3>Nearest pure ratios</h3>
-        <ul class="ratios" id="ratios"></ul>
-      </div>
-      <button class="card compare" id="compare" data-tip="compare"></button>
     </section>
 
     <section id="view-drone" class="view" aria-label="Drone" hidden>
       <div class="drone-top">
-        <button id="play" class="play" aria-pressed="false"><span id="play-note"></span><em id="play-word">Play</em></button>
+        <button id="play" class="play dial" aria-pressed="false">
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="wave" r="62"/><circle class="wave" r="62"/><circle class="track" r="90"/><g id="chord"></g><circle class="hub" r="62"/></svg>
+          <span class="centre"><span id="play-note"></span><em id="play-word">Play</em></span>
+        </button>
         <div class="drone-side">
           <div class="stepper"><button id="oct-down" aria-label="Octave down">−</button><span id="oct"></span><button id="oct-up" aria-label="Octave up">+</button></div>
           <div class="seg" id="voices" role="group" aria-label="Sound"></div>
@@ -102,27 +103,32 @@
       </div>
       <p class="hint" id="drone-hint" role="status" hidden></p>
       <div class="pads" id="drone-pads" role="group" aria-label="Drone root"></div>
-      <div class="card">
-        <div class="stack-head"><h3>Stack on top</h3><div class="seg small" id="drone-tuning" role="group" aria-label="Interval tuning"></div></div>
+      <div class="tile stacker">
+        <div class="stack-head"><h3>Stack on top</h3><div class="seg" id="drone-tuning" role="group" aria-label="Interval tuning"></div></div>
         <div class="stack" id="stack"></div>
       </div>
     </section>
 
     <section id="view-metronome" class="view" aria-label="Metronome" hidden>
-      <div class="metro-top" id="metro-top">
-        <div class="beats" id="beats" role="group" aria-label="Beats and accents"></div>
-        <div class="cross" id="cross" aria-hidden="true" hidden></div>
-        <div class="tempo-row">
-          <button id="bpm-down" aria-label="Slower">−</button>
-          <input id="bpm" inputmode="numeric" enterkeyhint="done" aria-label="Beats per minute">
-          <button id="bpm-up" aria-label="Faster">+</button>
+      <div class="stage" id="metro-top">
+        <div class="dial">
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle class="bar" r="100"/><g id="shapes"></g><circle class="veil" r="40"/><g id="hand" class="hand"><circle cy="-100" r="5"/></g></svg>
+          <div class="centre">
+            <input id="bpm" inputmode="numeric" enterkeyhint="done" aria-label="Beats per minute">
+            <button class="mark" id="mark" data-tip="mark"></button>
+          </div>
+          <div class="beats" id="beats" role="group" aria-label="Beats and accents"></div>
+          <div class="cross" id="cross" aria-hidden="true" hidden></div>
         </div>
-        <button class="mark" id="mark" data-tip="mark"></button>
+      </div>
+      <div class="tempo-row">
+        <button id="bpm-down" aria-label="Slower">−</button>
         <input id="tempo" type="range" min="20" max="300" step="1" aria-label="Tempo">
-        <div class="metro-go">
-          <button id="tap" class="tap">Tap tempo</button>
-          <button id="metro-play" class="action" aria-pressed="false"></button>
-        </div>
+        <button id="bpm-up" aria-label="Faster">+</button>
+      </div>
+      <div class="metro-go">
+        <button id="tap" class="tap">Tap tempo</button>
+        <button id="metro-play" class="action" aria-pressed="false"></button>
       </div>
       <div class="seg subs" id="subs" role="group" aria-label="Clicks within each beat"></div>
       <div class="options" id="metro-options"></div>
@@ -130,10 +136,10 @@
   </main>
 
   <nav id="tabs" aria-label="Screens">
-    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>Tune</button>
-    <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18v-4M10 18V9M15 18v-6M19 18V5"/></svg>Intervals</button>
-    <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-7 5-7 7 0s4.500 7 7 0 4-6 6-2"/></svg>Drone<i id="droning" hidden></i></button>
-    <button data-tab="metronome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 3.500h7L19 20.500H5zM6.300 15h11.400M12 15l6-9.500" stroke-linejoin="round"/></svg>Metronome<i id="ticking" hidden></i></button>
+    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="hot" cx="9" cy="12" r="6.500"/><circle cx="15" cy="12" r="6.500"/></svg>Tune</button>
+    <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 12A8.500 8.500 0 1 1 12 3.500"/><path class="hot" d="M12 3.500a8.500 8.500 0 0 1 8.500 8.500"/></svg>Intervals</button>
+    <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.500"/><circle class="hot dot" cx="12" cy="12" r="2.200"/></svg>Drone<i id="droning" hidden></i></button>
+    <button data-tab="metronome"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="hot" d="M12 3l7.800 13.500H4.200z" stroke-linejoin="round"/></svg>Metronome<i id="ticking" hidden></i></button>
   </nav>
 </div>
 
