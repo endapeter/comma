@@ -12,8 +12,9 @@ export class Drone {
   constructor() { this.voices = new Map(); }
 
   start(ctx, volume) {
-    this.ctx = ctx;
-    if (!this.bus) {
+    if (this.ctx !== ctx) {
+      this.ctx = ctx;
+      this.voices.clear();
       this.bus = ctx.createGain();
       this.bus.gain.value = 0;
       const limit = ctx.createDynamicsCompressor();

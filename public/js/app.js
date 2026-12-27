@@ -65,55 +65,102 @@ function summaryHTML() {
 
 /* ---------- audio ---------- */
 
-let ctx = null, mic = null, detector = null, buffer = null, micWanted = false, micError = '', wake = null;
+// Listening and the drone use separate audio contexts. On iPhones the microphone
+// prompt interrupts any context that already exists, and it may never recover,
+// so the listening context is only made once the microphone is granted.
+let mic = null, starting = false, detector = null, buffer = null, micWanted = false, micError = '', wake = null;
+let toneCtx = null;
 const drone = new Drone();
+const MAX_REBUILDS = 2;
 
-function audio() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-  if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  return ctx;
-}
+const newContext = () => new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
 function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* unsupported */ } }
+
+function toneContext() {
+  if (!toneCtx || !['running', 'suspended'].includes(toneCtx.state)) {
+    toneCtx?.close().catch(() => {});
+    toneCtx = newContext();
+  }
+  if (toneCtx.state !== 'running') toneCtx.resume().catch(() => {});
+  return toneCtx;
+}
+
+/** Attach a fresh context to the microphone stream already held in `mic`. */
+function connectMic() {
+  mic.ctx?.close().catch(() => {});
+  const ctx = newContext();
+  const source = ctx.createMediaStreamSource(mic.stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 16384;
+  // A silent path to the output, so every browser keeps the graph running.
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  source.connect(analyser).connect(mute).connect(ctx.destination);
+  ctx.resume().catch(() => {});
+  Object.assign(mic, { ctx, source, analyser, ok: false, since: performance.now() / 1000 });
+  detector = new PitchDetector(ctx.sampleRate, 16384);
+  buffer = new Float32Array(16384);
+}
 
 async function startMic() {
   micWanted = true; micError = '';
-  if (mic) return;
+  if (mic || starting) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     micWanted = false;
     micError = 'This browser can’t use the microphone here.';
     return renderIdle();
   }
-  session('play-and-record');
-  audio();
+  starting = true;
+  session('auto');
+  let stream = null;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    if (!micWanted || mic) { stream.getTracks().forEach((t) => t.stop()); return; }
-    const source = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 16384;
-    source.connect(analyser);
-    mic = { stream, source, analyser };
-    detector = new PitchDetector(ctx.sampleRate, 16384);
-    buffer = new Float32Array(16384);
-    stream.getAudioTracks()[0].addEventListener('ended', () => stopMic());
-    navigator.wakeLock?.request('screen').then((w) => { wake = w; }).catch(() => {});
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (micWanted) {
+      const own = { stream, rebuilds: 0 };
+      mic = own;
+      connectMic();
+      stream.getAudioTracks()[0].addEventListener('ended', () => { if (mic === own) stopMic(); });
+      if (drone.playing) toneCtx.resume().catch(() => {});
+      navigator.wakeLock?.request('screen').then((w) => { if (mic) wake = w; else w.release(); }).catch(() => {});
+    } else stream.getTracks().forEach((t) => t.stop());
   } catch (e) {
-    micWanted = false;
-    session('playback');
+    stream?.getTracks().forEach((t) => t.stop());
+    mic = null; micWanted = false;
+    if (drone.playing) session('playback');
     micError = e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this app in your phone’s settings.'
       : e.name === 'NotFoundError' ? 'No microphone found.' : 'The microphone didn’t start.';
   }
+  starting = false;
   renderIdle();
 }
+
+/** True once sound is really arriving. Rebuilds the context if it never does. */
+function micHealthy(now) {
+  let sound = mic.ctx.state === 'running';
+  if (sound) {
+    sound = false;
+    for (let i = buffer.length - 4096; i < buffer.length; i++) if (buffer[i] !== 0) { sound = true; break; }
+  }
+  if (sound) {
+    if (!mic.ok) { mic.ok = true; mic.rebuilds = 0; renderIdle(); }
+    mic.since = now;
+  } else if (now - mic.since > 1) {
+    if (mic.rebuilds < MAX_REBUILDS) { mic.rebuilds++; connectMic(); }
+    else if (mic.ok || !mic.stuck) { mic.ok = false; mic.stuck = true; renderIdle(); }
+  }
+  if (sound) mic.stuck = false;
+  return sound;
+}
+
 function stopMic(keepWanted = false) {
   if (!keepWanted) micWanted = false;
   if (mic) {
     mic.stream.getTracks().forEach((t) => t.stop());
-    mic.source.disconnect();
+    mic.ctx.close().catch(() => {});
     mic = null;
   }
   wake?.release().catch(() => {}); wake = null;
-  session('playback');
+  session(drone.playing ? 'playback' : 'auto');
   live.active = false; live.hz = 0; live.index = null;
   renderIdle();
 }
@@ -132,7 +179,7 @@ let lastFrame = 0;
 
 function listen(now, dt) {
   mic.analyser.getFloatTimeDomainData(buffer);
-  const r = detector.detect(buffer);
+  const r = micHealthy(now) ? detector.detect(buffer) : null;
   const good = r && r.clarity > (live.active ? 0.82 : 0.9);
   if (!good) {
     if (live.active && now - live.lastHeard > 0.12) { live.active = false; live.inTune = false; live.inSince = 0; trace.push({ t: now, c: null }); }
@@ -206,11 +253,11 @@ function renderTune(now, force) {
   cl.toggle('intune', live.active && live.inTune && state.tab === 'tune');
   const note = $('note');
   if (!showing) {
-    const words = mic ? 'Play a note' : micError ? 'Tap to try again' : 'Tap to listen';
+    const words = mic?.stuck ? 'Tap to start listening' : mic ? (mic.ok ? 'Play a note' : 'Starting') : starting ? 'Starting' : micError ? 'Tap to try again' : 'Tap to listen';
     note.className = 'words';
     setHTML(note, words);
     $('target').removeAttribute('aria-label');
-    setHTML($('cents'), ''); setHTML($('advice'), mic ? '' : micError);
+    setHTML($('cents'), ''); setHTML($('advice'), mic?.stuck ? 'The microphone is on, but no sound is coming through yet.' : mic ? '' : micError);
     for (const id of ['s-hz', 's-target', 's-third-v']) setHTML($(id), '–');
     $('et').hidden = true;
     markPegs(null);
@@ -480,7 +527,7 @@ function pushDrone() {
 }
 function toggleDrone() {
   if (drone.playing) drone.stop();
-  else { if (!mic) session('playback'); drone.start(audio(), state.volume); pushDrone(); }
+  else { if (!mic && !starting) session('playback'); drone.start(toneContext(), state.volume); pushDrone(); }
   renderDrone();
 }
 
@@ -658,7 +705,9 @@ function renderAll() {
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
 $('panels').onclick = (e) => { const b = e.target.closest('button'); if (b) showPanel(b.dataset.panel); };
 $('mic').onclick = () => (mic ? stopMic() : startMic());
-$('target').onclick = () => { if (!mic) startMic(); };
+$('target').onclick = () => {
+  if (!mic) { startMic(); renderIdle(); } else if (!mic.ok) { mic.stuck = false; mic.rebuilds = 0; connectMic(); renderIdle(); }
+};
 $('play').onclick = toggleDrone;
 $('oct-down').onclick = () => { if (state.droneMidi >= 36) { state.droneMidi -= 12; save(); pushDrone(); renderDrone(); } };
 $('oct-up').onclick = () => { if (state.droneMidi < 72) { state.droneMidi += 12; save(); pushDrone(); renderDrone(); } };
@@ -693,4 +742,14 @@ buildOctave();
 showPanel(state.panel);
 showTab(state.tab);
 requestAnimationFrame(frame);
+// iOS can leave the page scrolled after its keyboard closes, which lifts the bottom bar.
+const settle = () => { if (!document.activeElement?.matches('input')) window.scrollTo(0, 0); };
+document.addEventListener('focusout', () => setTimeout(settle, 100));
+window.addEventListener('pageshow', settle);
+window.addEventListener('resize', settle);
+
+// Pick up a new release straight away, unless the app is in use.
+if (navigator.serviceWorker?.controller) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!mic && !starting && !drone.playing && !$('sheet').open) location.reload(); });
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

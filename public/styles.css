@@ -23,7 +23,7 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 html { background: var(--bg); }
-body { background: var(--bg); color: var(--ink); font: 500 16px/1.35 Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font: 500 16px/1.35 Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
 button, input { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -39,7 +39,7 @@ small { font-size: 13px; color: var(--soft); font-weight: 600; }
 .nt svg { height: .8em; width: .444em; vertical-align: -.06em; margin-left: .04em; }
 .nt sub { font: 700 .62em var(--sans); vertical-align: -.22em; margin-left: .06em; }
 
-.app { position: relative; height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 6px); }
+.app { position: relative; overflow: hidden; height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 6px); }
 .bloom { position: fixed; left: 50%; top: 32dvh; width: 200vmax; height: 200vmax; margin: -100vmax; border-radius: 50%; background: var(--good); transform: scale(0); transition: transform .45s cubic-bezier(.3, .7, .3, 1); }
 .intune .bloom { transform: scale(1); }
 
@@ -185,13 +185,17 @@ fieldset p { font-size: 14px; font-weight: 500; margin: 8px 0 0; }
 .text { width: 100%; height: 48px; border-radius: 11px; border: 2px solid var(--line); background: none; padding: 0 14px; font-weight: 600; margin-top: 8px; -webkit-user-select: text; user-select: text; }
 .bad { font-weight: 700 !important; }
 
+/* An installed iPhone app starts with a viewport one status bar too short, and 100dvh
+   keeps it that way. 100vh is the full screen there and makes iOS grow the app to fit. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body, .app { height: 100vh; }
+}
 @media (max-height: 700px) {
   .cents { font-size: 34px; min-height: 36px; }
   .panel { height: 150px; }
   nav button { height: 48px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  body { overflow: auto; }
   .app { height: auto; min-height: 100dvh; }
   .stage { flex: none; height: 200px; }
 }
