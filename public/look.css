@@ -15,7 +15,8 @@
   --card: #202020; --well: #2d2d2d; --line: #434343;
   --solid: #f0f0f0; --on-solid: #1a1a1a; --sheet: #202020; --edge: #f0f0f0;
 }
-html { background: var(--surface); }
+html, body { background: var(--surface); }
+.app { background: var(--bg); }
 .bloom { display: none; }
 .app { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 
@@ -174,3 +175,6 @@ fieldset + fieldset { border-top: 1px solid var(--line); }
 @media (orientation: landscape) and (max-height: 500px) {
   .beats { flex: none; height: 80px; }
 }
+
+/* Carry the bar down behind the home indicator. */
+nav { box-shadow: 0 40px 0 var(--surface); }

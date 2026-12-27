@@ -187,10 +187,14 @@ fieldset p { font-size: 14px; font-weight: 500; margin: 8px 0 0; }
 .text { width: 100%; height: 48px; border-radius: 11px; border: 2px solid var(--line); background: none; padding: 0 14px; font-weight: 600; margin-top: 8px; -webkit-user-select: text; user-select: text; }
 .bad { font-weight: 700 !important; }
 
-/* An installed iPhone app starts with a viewport one status bar too short, and 100dvh
-   keeps it that way. 100vh is the full screen there and makes iOS grow the app to fit. */
+/* Installed iPhone apps come in two kinds, depending on the status bar setting when they were added.
+   Drawn under the status bar: the viewport can start one status bar (the top inset) too short.
+   Drawn below it: the top inset is 0, and 100vh is one status bar too tall.
+   Adding the inset and capping at 100vh fits both. --inner is window.innerHeight, set in app.js. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  html, body, .app { height: 100vh; }
+  html, body, .app {
+    height: min(100vh, 100dvh + env(safe-area-inset-top, 0px), var(--inner, 100vh) + env(safe-area-inset-top, 0px));
+  }
 }
 @media (max-height: 700px) {
   .cents { font-size: 34px; min-height: 36px; }

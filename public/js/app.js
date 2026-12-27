@@ -958,6 +958,10 @@ requestAnimationFrame(frame);
 const settle = () => { if (!sideways.matches && !document.activeElement?.matches('input')) window.scrollTo(0, 0); };
 document.addEventListener('focusout', () => setTimeout(settle, 100));
 window.addEventListener('pageshow', settle);
+const measure = () => { if (!document.activeElement?.matches('input')) root.style.setProperty('--inner', `${window.innerHeight}px`); };
+measure();
+for (const e of ['resize', 'pageshow', 'orientationchange']) window.addEventListener(e, measure);
+document.addEventListener('focusout', () => setTimeout(measure, 100));
 
 // The screens never scroll; only the setup sheet and sliders may move under a finger.
 const sideways = matchMedia('(orientation: landscape) and (max-height: 500px)');
