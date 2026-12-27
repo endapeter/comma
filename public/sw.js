@@ -1,5 +1,5 @@
 // Offline support. Change VERSION on every release so phones pick up the new files together.
-const VERSION = 'comma-20';
+const VERSION = 'comma-21';
 const FILES = [
   './', 'styles.css', 'manifest.webmanifest', 'js/app.js', 'js/pitch.js', 'js/tuning.js', 'js/drone.js', 'js/metronome.js',
   'fonts/text.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',

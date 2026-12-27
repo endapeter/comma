@@ -1,25 +1,21 @@
-/* An instrument panel. Dark displays show readings, flat labelled keys on the panel change things.
+/* An instrument panel. Readings sit straight on the background, flat labelled keys change things.
    Blue is always you, green only ever means in tune. */
 @font-face { font-family: Archivo; src: url(fonts/text.woff2) format('woff2'); font-weight: 300 800; font-stretch: 100% 125%; font-display: swap; }
 
-/* The panel */
 :root {
-  --bg: #f6f6f3; --well: #e6e6e2; --line: #b4b4af; --ink: #1b1b1d; --soft: #5d5d60;
+  --bg: #f6f6f3; --well: #e3e3df; --line: #b4b4af; --ink: #1b1b1d; --soft: #5d5d60;
   --solid: #232326; --on-solid: #f6f6f3; --you: #3a45e6; --on-you: #fff;
+  --good: #9fd8bf; --lock: #00704f; --cross: #a65200;
   color-scheme: light;
 }
 :root[data-theme=stage] {
-  --bg: #1b1b1d; --well: #2c2c2f; --line: #57575b; --ink: #f1f1ee; --soft: #a9a9ac;
+  --bg: #1b1b1d; --well: #303034; --line: #5f5f64; --ink: #f1f1ee; --soft: #a9a9ac;
   --solid: #f1f1ee; --on-solid: #1b1b1d; --you: #5562f0;
+  --good: #2c7f64; --lock: #5fe0b0; --cross: #ffb32e;
   color-scheme: dark;
 }
-/* Displays */
-.du {
-  --bg: #1b1b1d; --well: #303034; --line: #6a6a6f; --ink: #f6f6f3; --soft: #b0b0b4;
-  --solid: #f6f6f3; --on-solid: #1b1b1d; --you: #7d8cff; --good: #2c8f70; --lock: #5fe0b0; --cross: #ffb32e;
-  background: var(--bg); color: var(--ink); border-radius: 16px; padding: 10px;
-}
-[data-theme=stage] .du { --bg: #0d0d0e; --well: #242427; }
+/* On dark gray, thin lines and small type need a lighter blue than filled buttons do. */
+[data-theme=stage] .du { --you: #8593ff; --on-you: #1b1b1d; }
 
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -82,7 +78,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 0; bord
 
 /* Tune: two circles over a ruler of cents */
 .meter { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.face { position: relative; flex: 1; min-height: 0; margin: -10px -10px 0; container-type: size; overflow: hidden; border-radius: 16px 16px 0 0; }
+.face { position: relative; flex: 1; min-height: 0; margin: 0 -12px; container-type: size; overflow: hidden; }
 #dial { position: absolute; inset: 0; width: 100%; height: 100%; }
 .target { --s: min(56cqw, (100cqh - 36px) * .76); position: absolute; left: 50%; top: calc(50% - 18px); width: var(--s); height: var(--s); transform: translate(-50%, -50%); display: grid; place-items: center; text-align: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--bg); }
 .reading { display: flex; justify-content: space-between; align-items: center; min-height: 46px; }
@@ -108,7 +104,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 0; bord
 .target .nt > svg + sub { margin-left: -1.05em; }
 .target .nt .arr svg { height: .4em; width: .22em; margin: 0 .04em 0 0; vertical-align: .16em; }
 .target .tag { display: block; font: 600 .16em/1 Archivo, sans-serif; letter-spacing: 0; margin-top: .3em; }
-.panel { display: flex; flex-direction: column; height: clamp(140px, 24dvh, 210px); padding: 4px 12px 10px; }
+.panel { display: flex; flex-direction: column; height: clamp(140px, 24dvh, 210px); padding-bottom: 4px; }
 .panel-note { font-size: 13px; color: var(--soft); min-height: 26px; text-align: left; }
 .panel canvas { flex: 1; min-height: 0; width: 100%; }
 
@@ -181,7 +177,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 0; bord
 
 /* Metronome: one turn of the dial is one bar */
 .tempo { flex: 1 1 0 !important; min-height: 0; position: relative; }
-.clock { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; justify-content: space-between; line-height: 1.2; } .clock p:last-child { text-align: right; }
+.clock { position: absolute; left: 4px; right: 4px; top: 4px; display: flex; justify-content: space-between; line-height: 1.2; } .clock p:last-child { text-align: right; }
 .clock small, .clock b { display: block; } .clock b { font-size: 17px; font-weight: 600; }
 .tempo .stage { height: 100%; }
 .tempo .dial { --d: min(100cqw - 50px, 100cqh - 40px); position: relative; width: var(--d); height: var(--d); }
@@ -205,7 +201,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 0; bord
 .beats [data-level='1'] span { font-size: 12px; color: var(--ink); }
 .beats [data-level='0'] i { width: 22px; height: 22px; background: var(--bg); border: 1.5px dashed var(--line); }
 .beats [data-level='0'] span { font-size: 11px; color: var(--soft); }
-.beats .on i { background: var(--you) !important; border-color: var(--you) !important; } .beats .on span { color: #1b1b1d !important; }
+.beats .on i { background: var(--you) !important; border-color: var(--you) !important; } .beats .on span { color: var(--on-you) !important; }
 .quiet .beats, .quiet .cross { opacity: .3; }
 .metro-go { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .metro-go .key { height: 46px; font-size: 15px; touch-action: none; }
@@ -239,9 +235,8 @@ fieldset p { font-size: 14px; color: var(--soft); margin: 8px 0 0; }
 .chips.even button { flex: 1; padding: 0; }
 .a4 { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; margin-bottom: 8px; }
 .a4 button { height: 50px; font-size: 24px; font-weight: 500; }
-.a4 input { width: 100%; text-align: center; background: #1b1b1d; color: #f6f6f3; border: 0; border-radius: 8px; font-size: 28px; font-weight: 600; font-stretch: 108%; height: 50px; -webkit-user-select: text; user-select: text; }
+.a4 input { width: 100%; text-align: center; background: none; border: 1.5px solid var(--line); border-radius: 8px; font-size: 28px; font-weight: 600; font-stretch: 108%; height: 50px; -webkit-user-select: text; user-select: text; }
 .text { width: 100%; height: 48px; border-radius: 8px; border: 1.5px solid var(--line); background: none; padding: 0 14px; margin-top: 8px; -webkit-user-select: text; user-select: text; }
-[data-theme=stage] .a4 input { background: #0d0d0e; }
 fieldset .bad { color: var(--ink); font-weight: 600; }
 
 /* Installed iPhone apps come in two kinds, depending on the status bar setting when they were added.
@@ -262,10 +257,8 @@ fieldset .bad { color: var(--ink); font-weight: 600; }
   header { height: 46px; } .setup { height: 42px; } .mic { height: 36px; }
   nav button { height: 46px; gap: 0; font-size: 11.5px; } nav svg { width: 22px; height: 22px; }
   .view { gap: 6px; padding-bottom: 3px; }
-  .du { padding: 8px; border-radius: 12px; }
-  .panel { height: 124px; padding: 2px 10px 6px; }
+  .panel { height: 124px; padding: 0 0 3px; }
   .meter { gap: 3px; } .reading { min-height: 36px; } .cents { font-size: 34px; } .advice { font-size: 14.5px; } .live .advice { padding: 3px 9px; } .stats { padding-top: 4px; } .stats button { min-height: 34px; } .stats b { font-size: 15px; }
-  .face { margin: -8px -8px 0; }
   .tempo-row .key { height: 34px; }
   .seg button, .stack-head .seg button { min-height: 30px; }
   .pads { gap: 5px; } .pads button { height: 31px; font-size: 15px; } .pads [aria-pressed=true]::after { bottom: 2px; }

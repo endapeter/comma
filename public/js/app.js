@@ -431,7 +431,7 @@ function drawMeter(now, dt) {
   const [w, h] = fit($('dial'));
   const cl = document.body.classList, on = cl.contains('live'), tuned = cl.contains('intune');
   const cx = w / 2, mid = (h - RULER) / 2, base = h - RULER, r = $('target').offsetWidth / 2;
-  const x = (c) => cx + (Math.max(-HALF, Math.min(HALF, c)) / HALF) * (cx - 14);
+  const x = (c) => cx + (Math.max(-HALF, Math.min(HALF, c)) / HALF) * (cx - 24);
   shown += ((on ? live.cents : 0) - shown) * (1 - Math.exp(-dt / 0.05));
   const you = x(shown), dim = cl.contains('held') ? 0.45 : 1, mine = tuned ? css.lock : css.you;
 
@@ -447,10 +447,16 @@ function drawMeter(now, dt) {
     rings(you, css.you, 0.95 * dim);
     g.globalAlpha = dim; g.fillStyle = css.you; g.beginPath(); g.arc(you, mid, r, 0, 7); g.fill();
   }
+  // Let the rings fade out towards the header and the ruler
+  g.globalCompositeOperation = 'destination-out';
+  for (const [from, to] of [[0, mid - r], [base, mid + r]]) {
+    const fade = g.createLinearGradient(0, from, 0, to);
+    fade.addColorStop(0, '#000'); fade.addColorStop(0.9, 'transparent');
+    g.fillStyle = fade; g.fillRect(0, Math.min(from, to), w, Math.abs(to - from));
+  }
   g.restore();
 
   // The ruler shares its scale with the circles, so the marker is always under the middle of yours
-  g.fillStyle = css.bg; g.fillRect(0, base, w, RULER);
   g.fillStyle = css.good; g.fillRect(x(-state.tolerance), base + 6, x(state.tolerance) - x(-state.tolerance), 12);
   g.strokeStyle = css.ink; g.lineWidth = 1.5; g.font = font(11, 600); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let c = -50; c <= 50; c += 5) {
@@ -461,7 +467,7 @@ function drawMeter(now, dt) {
   g.globalAlpha = 1;
   const eq = on ? scale.equalOffset(live.index) : 0, showEq = Math.abs(eq) > 0.05 && Math.abs(eq) < HALF;
   g.fillStyle = css.soft;
-  for (const c of [-50, -25, 0, 25, 50]) if (!showEq || Math.abs(x(c) - x(eq)) > 34) g.fillText(c ? signed(c, 0) : '0', Math.max(20, Math.min(w - 20, x(c))), base + 28);
+  for (const c of [-50, -25, 0, 25, 50]) if (!showEq || Math.abs(x(c) - x(eq)) > 34) g.fillText(c ? signed(c, 0) : '0', Math.max(27, Math.min(w - 27, x(c))), base + 28);
   if (showEq) { g.fillStyle = css.ink; g.beginPath(); g.moveTo(x(eq), base + 14); g.lineTo(x(eq) - 5, base + 21); g.lineTo(x(eq) + 5, base + 21); g.fill(); g.fillText('equal', x(eq), base + 28.5); }
   if (on) { g.globalAlpha = dim; g.fillStyle = mine; g.beginPath(); g.roundRect(you - 2.5, base + 1, 5, 22, 2.5); g.fill(); g.globalAlpha = 1; }
 }
