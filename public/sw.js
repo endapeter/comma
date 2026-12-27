@@ -1,7 +1,7 @@
 // Offline support. Change VERSION on every release so phones pick up the new files together.
-const VERSION = 'comma-6';
+const VERSION = 'comma-7';
 const FILES = [
-  './', 'styles.css', 'manifest.webmanifest', 'js/app.js', 'js/pitch.js', 'js/tuning.js', 'js/drone.js',
+  './', 'styles.css', 'look.css', 'manifest.webmanifest', 'js/app.js', 'js/pitch.js', 'js/tuning.js', 'js/drone.js',
   'fonts/newsreader.woff2', 'fonts/text.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];

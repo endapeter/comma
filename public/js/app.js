@@ -338,7 +338,7 @@ const g = canvas.getContext('2d');
 let css = {};
 function readColors() {
   const s = getComputedStyle(root);
-  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'target', 'on-target']) css[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['ink', 'you', 'good', 'line', 'soft', 'well', 'on-target', 'tuned']) css[k] = s.getPropertyValue('--' + k).trim();
 }
 function fit() {
   const dpr = Math.min(3, devicePixelRatio || 1);
@@ -357,7 +357,7 @@ function drawTrace(now) {
   const span = 7, left = 30;
   const y = (c) => h / 2 - (Math.max(-HALF, Math.min(HALF, c)) / HALF) * (h / 2 - 9);
   const x = (t) => w - 6 - ((now - t) / span) * (w - left - 6);
-  g.fillStyle = document.body.classList.contains('intune') ? css.target : css.good;
+  g.fillStyle = css.good;
   g.fillRect(left, y(state.tolerance), w - left, y(-state.tolerance) - y(state.tolerance));
   g.fillStyle = css.ink; g.font = font(12); g.textAlign = 'right'; g.textBaseline = 'middle';
   g.strokeStyle = css.line; g.lineWidth = 1.5;
@@ -366,8 +366,8 @@ function drawTrace(now) {
     if (c % 50 === 0) g.fillText(c > 0 ? '+50' : c < 0 ? '−50' : '0', left - 5, y(c));
   }
   while (trace.length && now - trace[0].t > span) trace.shift();
-  g.strokeStyle = document.body.classList.contains('intune') ? css.ink : css.you;
-  g.lineWidth = 2.75; g.lineJoin = g.lineCap = 'round';
+  g.strokeStyle = document.body.classList.contains('intune') ? css.tuned : css.you;
+  g.lineWidth = 2; g.lineJoin = g.lineCap = 'round';
   g.beginPath();
   let last = null;
   for (const p of trace) {
@@ -400,8 +400,8 @@ function drawStrobe(now, dt) {
     if (live.active) phases[b] = mod(phases[b] + (live.hz - target) * mult * dt, 1);
     const count = 4 * mult, cell = w / count, y = b * (bh + gap);
     g.save();
-    g.beginPath(); g.roundRect(0, y, w, bh, 10); g.clip();
-    g.fillStyle = css.target; g.fillRect(0, y, w, bh);
+    g.beginPath(); g.rect(0, y, w, bh); g.clip();
+    g.fillStyle = css.well; g.fillRect(0, y, w, bh);
     g.fillStyle = on ? css['on-target'] : css.line;
     for (let i = -1; i <= count; i++) g.fillRect((i + phases[b]) * cell, y, cell / 2, bh);
     g.restore();
@@ -429,7 +429,7 @@ function drawPartials(now) {
     const p = parts[i], cx = (i + 0.5) * cw, ok = p && p.heard > 0.5;
     const bh = ok ? Math.max(4, (1 - Math.min(1, (top - p.db) / 60)) * (base - 4)) : 4;
     g.fillStyle = ok ? (i === 0 ? css.you : css.ink) : css.line;
-    g.beginPath(); g.roundRect(cx - cw * 0.32, base - bh, cw * 0.64, bh, Math.min(6, bh / 2)); g.fill();
+    g.beginPath(); g.roundRect(cx - cw * 0.32, base - bh, cw * 0.64, bh, 1); g.fill();
     g.fillStyle = css.ink;
     g.font = font(13, 800); g.fillText(i + 1, cx, h - 19);
     g.font = font(11, 600);
@@ -671,7 +671,7 @@ function buildSheet() {
     field('Note names', chips('naming', [['english', 'C D E'], ['german', 'C D E H'], ['solfege', 'Do Re Mi']])),
     field('Counts as in tune within', chips('tolerance', [1, 2, 3, 5, 10].map((v) => [v, `${v} ¢`]))),
     field('Response', chips('response', [['quick', 'Quick'], ['normal', 'Normal'], ['steady', 'Steady']])),
-    field('Look', chips('theme', [['sunny', 'Sunny'], ['stage', 'Stage']]))
+    field('Look', chips('theme', [['sunny', 'Light'], ['stage', 'Dark']]))
   );
   body.querySelectorAll('.chips [aria-pressed=true] small').forEach((s) => { s.style.color = 'inherit'; });
   body.scrollTop = keep;
@@ -762,7 +762,7 @@ function frame(ms) {
     document.body.classList.remove('intune');
     if (state.tab === 'intervals') renderIntervals();
   }
-  const s = getComputedStyle(root).getPropertyValue(document.body.classList.contains('intune') ? '--good' : '--bg').trim();
+  const s = getComputedStyle(root).getPropertyValue('--surface').trim();
   if (s !== themeColor) { themeColor = s; document.querySelector('meta[name=theme-color]').content = s; }
   requestAnimationFrame(frame);
 }
