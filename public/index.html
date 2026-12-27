@@ -107,12 +107,33 @@
         <div class="stack" id="stack"></div>
       </div>
     </section>
+
+    <section id="view-metronome" class="view" aria-label="Metronome" hidden>
+      <div class="metro-top" id="metro-top">
+        <div class="beats" id="beats" role="group" aria-label="Beats and accents"></div>
+        <div class="cross" id="cross" aria-hidden="true" hidden></div>
+        <div class="tempo-row">
+          <button id="bpm-down" aria-label="Slower">−</button>
+          <input id="bpm" inputmode="numeric" enterkeyhint="done" aria-label="Beats per minute">
+          <button id="bpm-up" aria-label="Faster">+</button>
+        </div>
+        <button class="mark" id="mark" data-tip="mark"></button>
+        <input id="tempo" type="range" min="20" max="300" step="1" aria-label="Tempo">
+        <div class="metro-go">
+          <button id="tap" class="tap">Tap tempo</button>
+          <button id="metro-play" class="action" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="seg subs" id="subs" role="group" aria-label="Clicks within each beat"></div>
+      <div class="options" id="metro-options"></div>
+    </section>
   </main>
 
   <nav id="tabs" aria-label="Screens">
     <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>Tune</button>
     <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18v-4M10 18V9M15 18v-6M19 18V5"/></svg>Intervals</button>
     <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-7 5-7 7 0s4.500 7 7 0 4-6 6-2"/></svg>Drone<i id="droning" hidden></i></button>
+    <button data-tab="metronome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 3.500h7L19 20.500H5zM6.300 15h11.400M12 15l6-9.500" stroke-linejoin="round"/></svg>Metronome<i id="ticking" hidden></i></button>
   </nav>
 </div>
 

@@ -111,6 +111,38 @@ h3, legend { font: 700 15px/1.3 var(--sans); }
 input[type=range] { accent-color: var(--ink); }
 .hint { font-weight: 500; color: var(--soft); }
 
+/* Metronome */
+#view-metronome { margin: 0 -16px; overflow: hidden; }
+.metro-top { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.beats { flex: 1 1 0; min-height: 52px; display: flex; gap: 4px; }
+.beats button { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; background: var(--well); }
+.beats i { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: var(--line); transform-origin: bottom; }
+.beats [data-level='2'] i { height: 62%; } .beats [data-level='1'] i { height: 28%; } .beats [data-level='0'] i { height: 0; }
+.beats span { position: relative; margin: auto auto 6px; font-size: 14px; font-weight: 600; }
+.beats .on i { background: var(--you); } .beats .on:not([data-level='0']) span { color: #fff; }
+.beats .on[data-level='0'] { box-shadow: inset 0 -3px 0 var(--you); }
+.quiet .beats { opacity: .35; }
+.cross { position: relative; height: 12px; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.cross i { position: absolute; bottom: -4px; width: 8px; height: 8px; margin-left: 5px; border-radius: 50%; background: var(--ink); transform: translateX(-50%); }
+.tempo-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; margin-top: 10px; }
+.tempo-row button { height: 64px; font-size: 34px; font-weight: 300; touch-action: none; }
+.tempo-row input { width: 100%; height: 72px; padding: 0; border: 0; background: none; text-align: center; font: 300 72px/1 var(--sans); letter-spacing: -.03em; -webkit-user-select: text; user-select: text; }
+.mark { min-height: 26px; color: var(--soft); font-weight: 500; }
+.metro-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.metro-go button { height: 50px; font-size: 16px; }
+.tap { border: 1px solid var(--edge); border-radius: 2px; font-weight: 600; touch-action: none; }
+.tap:active { background: var(--well); }
+.metro-go .action[aria-pressed=true] { background: var(--solid); color: var(--on-solid); }
+.subs { flex: none; background: var(--surface); }
+.subs button { height: 50px; display: grid; place-items: center; }
+.subs svg { height: 32px; max-width: 100%; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.subs text { font: 700 8px var(--sans); fill: currentColor; stroke: none; }
+.options { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 10px; background: var(--line); border: solid var(--line); border-width: 1px 0; }
+.options > div { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; text-align: center; background: var(--surface); }
+.options button { height: 56px; font-size: 24px; font-weight: 300; }
+.options p { line-height: 1.25; min-width: 0; } .options small, .options b { display: block; white-space: nowrap; }
+.options b { font-size: 15px; font-weight: 600; }
+
 /* Sheet */
 dialog { border-radius: 0; background: var(--sheet); }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
@@ -129,4 +161,16 @@ fieldset + fieldset { border-top: 1px solid var(--line); }
   .stats button { min-height: 46px; }
   .root-card { margin-top: -8px; padding-top: 10px; }
   .drone-top { margin-top: -8px; padding: 10px 16px !important; }
+  .metro-top { padding: 10px 16px; }
+  .tempo-row { margin-top: 4px; }
+  .tempo-row button { height: 52px; }
+  .tempo-row input { height: 56px; font-size: 56px; }
+  .metro-go { margin-top: 4px; }
+  .metro-go button { height: 44px; }
+  .subs button { height: 42px; }
+  .options { margin-top: 6px; }
+  .options button { height: 46px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .beats { flex: none; height: 80px; }
 }

@@ -4,6 +4,9 @@ import {
   describeInterval, beatRate, centsBetween, ratioCents, mod,
 } from './tuning.js';
 import { Drone, VOICES } from './drone.js';
+import {
+  Metronome, MIN_BPM, MAX_BPM, RAMPS, QUIETS, CLICKS, tempoMark, groupings, plainAccents, groupAccents, tapTempo,
+} from './metronome.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -17,6 +20,7 @@ const DEFAULTS = {
   instrument: 'none', custom: 'C2 G2 D3 A3', tolerance: 3, response: 'normal', theme: 'sunny',
   tab: 'tune', panel: 'trace', rootMidi: 57,
   droneMidi: 57, stack: ['P5'], droneTuning: 'pure', voice: 'warm', volume: 0.6,
+  bpm: 96, beats: 4, accents: [3, 2, 2, 2], sub: 1, against: 0, ramp: 0, quiet: 0, click: 'click',
 };
 let state = { ...DEFAULTS };
 try { state = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('comma') || '{}') }; } catch { /* start fresh */ }
@@ -65,12 +69,14 @@ function summaryHTML() {
 
 /* ---------- audio ---------- */
 
-// Listening and the drone use separate audio contexts. On iPhones the microphone
+// Listening, the drone and the metronome use separate audio contexts. On iPhones the microphone
 // prompt interrupts any context that already exists, and it may never recover,
 // so the listening context is only made once the microphone is granted.
 let mic = null, starting = false, detector = null, buffer = null, micWanted = false, micError = '', wake = null;
-let toneCtx = null;
+let toneCtx = null, clickCtx = null;
 const drone = new Drone();
+const metro = new Metronome(() => state, (bpm) => { state.bpm = bpm; renderTempo(); });
+const sounding = () => drone.playing || metro.playing;
 let pausedForDrone = false;
 // While the microphone is on, iPhones send web audio to the earpiece speaker.
 const IPHONE = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -93,6 +99,37 @@ function sound() {
   if (IPHONE && toneCtx) { toneCtx.close().catch(() => {}); toneCtx = null; }
   drone.start(toneContext(), state.volume, IPHONE && !!mic);
   pushDrone();
+}
+
+/** A context for the clicks, made fresh so it follows wherever sound goes now. */
+function clickContext() {
+  clickCtx?.close().catch(() => {});
+  clickCtx = newContext();
+  clickCtx.resume().catch(() => {});
+  return clickCtx;
+}
+
+/** Point everything that is playing at the right speaker after the microphone changes. */
+function reroute() {
+  if (IPHONE) {
+    if (drone.playing) sound();
+    if (metro.playing) metro.attach(clickContext(), !!mic);
+  } else {
+    if (drone.playing) toneContext();
+    if (metro.playing) clickCtx.resume().catch(() => {});
+  }
+}
+
+/** Keep the screen on while listening or playing. */
+async function keepAwake() {
+  const want = !!mic || sounding();
+  try {
+    if (want && !wake && !document.hidden) {
+      wake = await navigator.wakeLock?.request('screen');
+      wake?.addEventListener('release', () => { wake = null; });
+      if (!mic && !sounding()) keepAwake();
+    } else if (!want && wake) { const w = wake; wake = null; await w.release(); }
+  } catch { /* not allowed now */ }
 }
 
 /** Attach a fresh context to the microphone stream already held in `mic`. */
@@ -131,14 +168,14 @@ async function startMic() {
       connectMic();
       stream.getAudioTracks()[0].addEventListener('ended', () => { if (mic === own) stopMic(); });
       pausedForDrone = false;
-      if (drone.playing) { if (IPHONE) sound(); else toneContext(); }
+      reroute();
       renderDrone();
-      navigator.wakeLock?.request('screen').then((w) => { if (mic) wake = w; else w.release(); }).catch(() => {});
+      keepAwake();
     } else stream.getTracks().forEach((t) => t.stop());
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
     mic = null; micWanted = false;
-    if (drone.playing) session('playback');
+    if (sounding()) session('playback');
     micError = e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this app in your phone’s settings.'
       : e.name === 'NotFoundError' ? 'No microphone found.' : 'The microphone didn’t start.';
   }
@@ -171,9 +208,9 @@ function stopMic(keepWanted = false) {
     mic.ctx.close().catch(() => {});
     mic = null;
   }
-  wake?.release().catch(() => {}); wake = null;
-  session(drone.playing ? 'playback' : 'auto');
-  if (IPHONE && drone.playing) sound();
+  session(sounding() ? 'playback' : 'auto');
+  if (IPHONE) reroute();
+  keepAwake();
   live.active = false; live.hz = 0; live.index = null;
   renderIdle();
 }
@@ -181,6 +218,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (mic) stopMic(true); } else {
     if (micWanted) startMic();
     if (drone.playing) toneCtx.resume().catch(() => {});
+    if (metro.playing) clickCtx.resume().catch(() => {});
+    keepAwake();
   }
 });
 
@@ -550,6 +589,7 @@ function toggleDrone() {
     if (!mic && !starting) session('playback');
     sound();
   }
+  keepAwake();
   renderDrone();
 }
 
@@ -596,6 +636,132 @@ function segment(el, items, selected, pick) {
     b.onclick = () => pick(id);
     return b;
   }));
+}
+
+/* ---------- metronome view ---------- */
+
+// Notes drawn as [stems, beams, tuplet number].
+const RHYTHMS = [
+  [1, 'Beats', 1, 0, ''], [2, 'Halves', 2, 1, ''], [3, 'Triplets', 3, 1, '3'], ['swing', 'Swing', 2, 0, '3'], [4, 'Quarters', 4, 2, ''], [5, 'Quintuplets', 5, 2, '5'],
+];
+function rhythmSVG(stems, beams, tuplet, swing) {
+  const gap = stems > 3 ? 8 : 11, w = (stems - 1) * gap + 10, x = (i) => 3.5 + i * gap;
+  let out = '';
+  for (let i = 0; i < stems; i++) out += `<ellipse cx="${x(i)}" cy="27" rx="3.400" ry="2.500" transform="rotate(-20 ${x(i)} 27)" fill="currentColor"/><path d="M${x(i) + 2.8} 26V11"/>`;
+  for (let b = 0; b < beams; b++) out += `<path d="M${x(0) + 2.8} ${12 + b * 4}H${x(stems - 1) + 2.8}" stroke-width="2.400"/>`;
+  if (swing) out += `<path d="M${x(1) + 2.8} 11c0 3.500 4 4 3.300 8.500"/>`;
+  if (tuplet) out += `<text x="${(x(0) + x(stems - 1)) / 2 + 2.8}" y="7.500" text-anchor="middle">${tuplet}</text>`;
+  return `<svg viewBox="0 0 ${w + (swing ? 3 : 0)} 31" aria-hidden="true">${out}</svg>`;
+}
+
+const LEVELS = ['silent', 'soft', 'normal', 'strong'];
+let tempoBefore = null; // where a speeding-up run began
+let bar = 0;
+
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+function groupOptions() {
+  return [{ name: 'Even', accents: plainAccents(state.beats) },
+    ...(state.beats >= 4 ? groupings(state.beats).map((g) => ({ name: g.join('+'), accents: groupAccents(g) })) : [])];
+}
+const step = (list, at, by) => list[mod(at + by, list.length)];
+
+// Each option is a label, its current value and what the two buttons do.
+const OPTIONS = [
+  ['Beats in a bar', () => String(state.beats), (by) => {
+    const wasGrouped = groupOptions().findIndex((o) => same(o.accents, state.accents)) !== 0;
+    state.beats = Math.min(12, Math.max(1, state.beats + by));
+    state.accents = wasGrouped && groupOptions()[1] ? groupOptions()[1].accents : plainAccents(state.beats);
+  }],
+  ['Grouping', () => groupOptions().find((o) => same(o.accents, state.accents))?.name || 'Your own', (by) => {
+    const all = groupOptions(), at = all.findIndex((o) => same(o.accents, state.accents));
+    state.accents = at < 0 ? all[0].accents : step(all, at, by).accents;
+  }],
+  ['Cross-rhythm', () => (state.against ? `${state.against} over ${state.beats}` : 'Off'), (by) => {
+    const all = [0, ...Array.from({ length: 11 }, (_, i) => i + 2)].filter((n) => n !== state.beats);
+    state.against = step(all, Math.max(0, all.indexOf(state.against)), by);
+  }],
+  ['Quiet bars', () => { const q = QUIETS[state.quiet]; return q.quiet ? `${q.quiet} in every ${q.of}` : 'Off'; }, (by) => { state.quiet = mod(state.quiet + by, QUIETS.length); }],
+  ['Speed up', () => { const r = RAMPS[state.ramp]; return r.add ? `+${r.add} per ${r.bars} bars` : 'Off'; }, (by) => { state.ramp = mod(state.ramp + by, RAMPS.length); }],
+  ['Sound', () => CLICKS.find((c) => c.id === state.click).name, (by) => { state.click = step(CLICKS, CLICKS.findIndex((c) => c.id === state.click), by).id; }],
+];
+
+function setBpm(v) {
+  if (Number.isFinite(v)) { state.bpm = Math.round(Math.min(MAX_BPM, Math.max(MIN_BPM, v))); tempoBefore = null; save(); }
+  renderTempo();
+}
+function renderTempo() {
+  if (document.activeElement !== $('bpm')) $('bpm').value = state.bpm;
+  $('tempo').value = state.bpm;
+  setHTML($('mark'), metro.playing && bar ? `${tempoMark(state.bpm)}, bar ${bar}` : tempoMark(state.bpm));
+}
+function buildMetro() {
+  $('metro-options').replaceChildren(...OPTIONS.map(([label, , change]) => {
+    const d = document.createElement('div');
+    d.innerHTML = `<button aria-label="${label}, previous">‹</button><p role="status"><small>${label}</small><b></b></p><button aria-label="${label}, next">›</button>`;
+    const go = (by) => () => { change(by); save(); renderMetro(); };
+    d.children[0].onclick = go(-1);
+    d.children[2].onclick = go(1);
+    return d;
+  }));
+  segment($('subs'), RHYTHMS.map(([id, , ...draw]) => [id, rhythmSVG(...draw, id === 'swing')]), state.sub, () => {});
+  [...$('subs').children].forEach((b, i) => {
+    b.setAttribute('aria-label', RHYTHMS[i][1]);
+    b.onclick = () => { state.sub = RHYTHMS[i][0]; save(); renderMetro(); };
+  });
+}
+function renderMetro() {
+  if (state.against === state.beats) state.against = 0;
+  $('beats').replaceChildren(...state.accents.map((level, i) => {
+    const b = document.createElement('button');
+    b.dataset.level = level;
+    b.innerHTML = `<i></i><span>${i + 1}</span>`;
+    b.setAttribute('aria-label', `Beat ${i + 1}, ${LEVELS[level]}`);
+    b.onclick = () => { state.accents = state.accents.map((v, k) => (k === i ? mod(v - 1, 4) : v)); save(); renderMetro(); };
+    return b;
+  }));
+  $('cross').hidden = !state.against;
+  setHTML($('cross'), Array.from({ length: state.against }, (_, k) => `<i style="left:${(100 * k) / state.against}%"></i>`).join(''));
+  [...$('metro-options').children].forEach((d, i) => setHTML(d.querySelector('b'), OPTIONS[i][1]()));
+  [...$('subs').children].forEach((b, i) => b.setAttribute('aria-pressed', RHYTHMS[i][0] === state.sub));
+  $('metro-play').setAttribute('aria-pressed', metro.playing);
+  setHTML($('metro-play'), metro.playing ? 'Stop' : 'Start');
+  $('ticking').hidden = !metro.playing;
+  renderTempo();
+}
+function toggleMetro() {
+  if (metro.playing) {
+    metro.stop();
+    if (tempoBefore !== null) { state.bpm = tempoBefore; tempoBefore = null; save(); }
+    if (!mic && !starting && !sounding()) session('auto');
+  } else {
+    if (IPHONE && mic) { stopMic(); showTip('clickspeaker'); }
+    if (!mic && !starting) session('playback');
+    bar = 0;
+    tempoBefore = state.ramp ? state.bpm : null;
+    metro.start(clickContext(), IPHONE && !!mic);
+  }
+  keepAwake();
+  renderMetro();
+}
+function showBeats() {
+  for (const h of metro.heard()) {
+    if (h.beat === 0) { bar++; renderTempo(); }
+    if (state.tab !== 'metronome') continue;
+    if (h.cross !== undefined) { pulse($('cross').children[h.cross]); continue; }
+    $('metro-top').classList.toggle('quiet', h.silent);
+    [...$('beats').children].forEach((b, i) => b.classList.toggle('on', i === h.beat && !h.silent));
+  }
+}
+function pulse(el) { el?.animate?.([{ transform: 'translateX(-50%) scale(1.9)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 220, easing: 'ease-out' }); }
+
+const taps = [];
+/** Run now, then repeat while held down. */
+function holdable(el, act) {
+  let timer;
+  const stop = () => clearTimeout(timer);
+  el.addEventListener('pointerdown', () => { act(); const again = () => { act(); timer = setTimeout(again, 60); }; stop(); timer = setTimeout(again, 450); });
+  for (const e of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(e, stop);
+  el.addEventListener('click', (e) => { if (e.detail === 0) act(); }); // keyboard
 }
 
 /* ---------- setup sheet ---------- */
@@ -691,6 +857,8 @@ const TIPS = {
   }[state.panel]),
   ivcents: () => 'The exact size of the interval from the root to you, folded into one octave.',
   octave: () => 'Every dot is a pure ratio. Bigger dots are simpler ratios, which sound smoother. The red one is closest to you.',
+  clickspeaker: () => 'The microphone is off so the click can use your main speaker. With headphones on, turn it back on at the top.',
+  mark: () => 'Tap a beat to change its accent, from strong to silent. Cross-rhythm adds a second even pulse across the bar. Quiet bars go silent to test your inner pulse.',
   compare: () => 'How wide the same interval is in each tuning, with your distance from it underneath.',
 };
 let tipTimer;
@@ -703,7 +871,7 @@ function showTip(key) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tip]');
-  if (b) showTip(b.dataset.tip); else $('tip').hidden = true;
+  if (b) showTip(b.dataset.tip); else if (!e.target.closest('#metro-play')) $('tip').hidden = true;
 });
 
 /* ---------- wiring ---------- */
@@ -711,7 +879,7 @@ document.addEventListener('click', (e) => {
 function showTab(tab) {
   state.tab = tab; save();
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  for (const t of ['tune', 'intervals', 'drone']) $(`view-${t}`).hidden = t !== tab;
+  for (const t of ['tune', 'intervals', 'drone', 'metronome']) $(`view-${t}`).hidden = t !== tab;
   renderAll();
 }
 function showPanel(panel) {
@@ -729,6 +897,7 @@ function renderAll() {
   renderRoot();
   pushDrone();
   renderDrone();
+  renderMetro();
   renderIntervals(true);
 }
 
@@ -742,6 +911,17 @@ $('play').onclick = toggleDrone;
 $('oct-down').onclick = () => { if (state.droneMidi >= 36) { state.droneMidi -= 12; save(); pushDrone(); renderDrone(); } };
 $('oct-up').onclick = () => { if (state.droneMidi < 72) { state.droneMidi += 12; save(); pushDrone(); renderDrone(); } };
 $('volume').oninput = (e) => { state.volume = Number(e.target.value); save(); drone.setVolume(state.volume); };
+$('metro-play').onclick = toggleMetro;
+holdable($('bpm-down'), () => setBpm(state.bpm - 1));
+holdable($('bpm-up'), () => setBpm(state.bpm + 1));
+$('tempo').oninput = (e) => setBpm(Number(e.target.value));
+$('bpm').onchange = (e) => { const v = parseFloat(e.target.value.replace(',', '.')); e.target.blur(); setBpm(v); };
+$('tap').addEventListener('pointerdown', (e) => {
+  taps.push(e.timeStamp / 1000);
+  if (taps.length > 12) taps.shift();
+  const bpm = tapTempo(taps);
+  if (bpm) setBpm(bpm);
+});
 $('root-capture').onclick = () => {
   if (!mic) return startMic();
   if (live.active) { capturedRoot = live.hz; renderRoot(); renderIntervals(true); }
@@ -755,6 +935,7 @@ function frame(ms) {
   const now = ms / 1000, dt = Math.min(0.1, now - lastFrame);
   lastFrame = now;
   if (mic) listen(now, dt);
+  if (metro.playing) showBeats();
   if (state.tab === 'tune') {
     renderTune(now);
     ({ trace: drawTrace, strobe: drawStrobe, partials: drawPartials })[state.panel](now, dt);
@@ -768,6 +949,7 @@ function frame(ms) {
 }
 
 rebuild();
+buildMetro();
 buildOctave();
 showPanel(state.panel);
 showTab(state.tab);
@@ -787,6 +969,6 @@ window.addEventListener('resize', settle);
 
 // Pick up a new release straight away, unless the app is in use.
 if (navigator.serviceWorker?.controller) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!mic && !starting && !drone.playing && !$('sheet').open) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!mic && !starting && !sounding() && !$('sheet').open) location.reload(); });
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

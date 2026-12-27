@@ -8,10 +8,22 @@ export const VOICES = [
   { id: 'pure', name: 'Pure', gain: 0.7, wave: spectrum([1]) },
 ];
 
+/** Connect a sound source's last node to the speakers. With viaElement it goes through
+ *  an <audio> element, which iPhones do not send to the earpiece while the microphone is on. */
+export function routeOutput(owner, node, viaElement) {
+  const { ctx } = owner;
+  if (owner.element) { owner.element.pause(); owner.element.srcObject = null; }
+  if (!viaElement) { node.connect(ctx.destination); return; }
+  const out = ctx.createMediaStreamDestination();
+  node.connect(out);
+  owner.element ||= new Audio();
+  owner.element.srcObject = out.stream;
+  owner.element.play().catch(() => { if (owner.ctx === ctx) node.connect(ctx.destination); });
+}
+
 export class Drone {
   constructor() { this.voices = new Map(); }
 
-  /** viaElement plays through an <audio> element instead of the context's own output. */
   start(ctx, volume, viaElement = false) {
     if (this.ctx !== ctx) {
       this.ctx = ctx;
@@ -21,21 +33,10 @@ export class Drone {
       const limit = ctx.createDynamicsCompressor();
       limit.threshold.value = -10;
       this.bus.connect(limit);
-      this.route(limit, viaElement);
+      routeOutput(this, limit, viaElement);
     }
     this.playing = true;
     this.setVolume(volume);
-  }
-
-  route(node, viaElement) {
-    const { ctx } = this;
-    if (this.element) { this.element.pause(); this.element.srcObject = null; }
-    if (!viaElement) { node.connect(ctx.destination); return; }
-    const out = ctx.createMediaStreamDestination();
-    node.connect(out);
-    this.element ||= new Audio();
-    this.element.srcObject = out.stream;
-    this.element.play().catch(() => { if (this.ctx === ctx) node.connect(ctx.destination); });
   }
 
   setVolume(v) {
