@@ -773,9 +773,16 @@ showPanel(state.panel);
 showTab(state.tab);
 requestAnimationFrame(frame);
 // iOS can leave the page scrolled after its keyboard closes, which lifts the bottom bar.
-const settle = () => { if (!document.activeElement?.matches('input')) window.scrollTo(0, 0); };
+const settle = () => { if (!sideways.matches && !document.activeElement?.matches('input')) window.scrollTo(0, 0); };
 document.addEventListener('focusout', () => setTimeout(settle, 100));
 window.addEventListener('pageshow', settle);
+
+// The screens never scroll; only the setup sheet and sliders may move under a finger.
+const sideways = matchMedia('(orientation: landscape) and (max-height: 500px)');
+document.addEventListener('touchmove', (e) => {
+  if (e.cancelable && !sideways.matches && !e.target.closest('.sheet-body, input')) e.preventDefault();
+}, { passive: false });
+window.addEventListener('scroll', () => { if (!sideways.matches) settle(); });
 window.addEventListener('resize', settle);
 
 // Pick up a new release straight away, unless the app is in use.
