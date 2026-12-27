@@ -84,8 +84,8 @@
 
     <section id="view-drone" class="view" aria-label="Drone" hidden>
       <div class="du mixer">
-        <div class="gauge">
-          <svg viewBox="-92 -92 184 160" aria-hidden="true"><path class="arc" d="M-69.28 40.00A80 80 0 1 1 69.28 40.00"/><g class="ticks"><path d="M-69.28 40.00L-55.43 32.00"/><path d="M-79.56 8.36L-69.62 7.32"/><path d="M-76.08 -24.72L-66.57 -21.63"/><path d="M-59.45 -53.53L-52.02 -46.84"/><path d="M-32.54 -73.08L-28.47 -63.95"/><path d="M0.00 -80.00L0.00 -64.00"/><path d="M32.54 -73.08L28.47 -63.95"/><path d="M59.45 -53.53L52.02 -46.84"/><path d="M76.08 -24.72L66.57 -21.63"/><path d="M79.56 8.36L69.62 7.32"/><path d="M69.28 40.00L55.43 32.00"/></g><g class="nums"><text x="-45.90" y="26.50">0</text><text x="-50.41" y="-16.38">2</text><text x="-21.56" y="-48.42">4</text><text x="21.56" y="-48.42">6</text><text x="50.41" y="-16.38">8</text><text x="45.90" y="26.50">10</text></g><path class="needle" id="needle" d="M0 0V-76"/><circle class="pivot" r="4"/></svg>
+        <div class="loud">
+          <svg viewBox="-92 -92 184 184" aria-hidden="true"><g id="waves"></g><circle class="core" r="42"/></svg>
           <p><small>Volume</small><b id="level"></b></p>
         </div>
         <div class="memo">
@@ -138,7 +138,7 @@
   <nav id="tabs" aria-label="Screens">
     <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="hot" cx="9" cy="12" r="6.500"/><circle cx="15" cy="12" r="6.500"/></svg>Tune</button>
     <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 12A8.500 8.500 0 1 1 12 3.500"/><path class="hot" d="M12 3.500a8.500 8.500 0 0 1 8.500 8.500"/></svg>Intervals</button>
-    <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.500A9.500 9.500 0 1 1 19 18.500"/><path class="hot" d="M12 12.500L17 7.500"/><path d="M9 19h6"/></svg>Drone<i id="droning" hidden></i></button>
+    <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5.800"/><circle class="hot" cx="12" cy="12" r="2.200"/></svg>Drone<i id="droning" hidden></i></button>
     <button data-tab="metronome"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.500"/><path d="M12 4.500V2M9.500 2h5"/><path class="hot" d="M12 13V7.500"/></svg>Metronome<i id="ticking" hidden></i></button>
   </nav>
 </div>

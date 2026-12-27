@@ -659,9 +659,11 @@ function renderHint() {
   $('drone-hint').hidden = !text;
 }
 
+const WAVES = 10;
+$('waves').innerHTML = Array.from({ length: WAVES }, (_, i) => `<circle r="${47 + i * 4.8}"/><circle class="lit" r="${47 + i * 4.8}"/>`).join('');
 function renderVolume() {
   $('level').textContent = (state.volume * 100).toFixed(0);
-  $('needle').style.transform = `rotate(${-120 + (drone.playing ? state.volume : 0) * 240}deg)`;
+  $('waves').querySelectorAll('.lit').forEach((ring, i) => { ring.style.opacity = Math.max(0, Math.min(1, state.volume * WAVES - i)) * (1 - i * 0.05); });
   $('memo').parentElement.parentElement.classList.toggle('running', !!drone.playing);
 }
 function renderDrone() {

@@ -140,17 +140,17 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 0; bord
 .root-name span + span { font-size: 13px; font-weight: 500; color: var(--soft); margin-left: 6px; }
 .root .action { min-height: 42px; font-size: 14px; }
 
-/* Drone: a volume meter, and a list of every note sounding */
+/* Drone: rings that light outwards with the volume, and a list of every note sounding */
 .mixer { display: grid; grid-template-columns: 42% 1fr; gap: 14px; height: 158px; }
-.gauge { position: relative; min-height: 0; }
-.gauge svg { width: 100%; height: 100%; fill: none; overflow: visible; }
-.gauge .arc, .gauge .ticks { stroke: var(--ink); stroke-width: 2; }
-.gauge .nums { font: 600 13px Archivo, sans-serif; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
-.needle { stroke: var(--you); stroke-width: 4; transition: transform .7s cubic-bezier(.3, .8, .4, 1); }
-.pivot { fill: var(--you); }
-.gauge p { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); text-align: center; line-height: 1.15; }
-.gauge p small, .gauge p b { display: block; }
-.gauge p b { border: 1.5px solid var(--ink); border-radius: 5px; background: var(--bg); padding: 0 9px; font-size: 18px; font-weight: 600; }
+.loud { position: relative; min-height: 0; display: grid; place-items: center; }
+.loud svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.loud .core { stroke: var(--ink); stroke-width: 2; }
+#waves circle { stroke: var(--line); stroke-width: 1; opacity: .55; }
+#waves .lit { stroke: var(--soft); stroke-width: 2; opacity: 0; transition: opacity .25s, stroke .25s; }
+.running #waves .lit { stroke: var(--you); }
+.loud p { position: relative; text-align: center; line-height: 1.05; }
+.loud p small, .loud p b { display: block; }
+.loud p b { font-size: 28px; font-weight: 700; }
 .memo { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
 .memo ul { list-style: none; padding: 0; color: var(--soft); }
 .running .memo ul { color: var(--ink); }
@@ -266,7 +266,7 @@ fieldset .bad { color: var(--ink); font-weight: 600; }
   .compare { padding-top: 3px; } .compare b { font-size: 14.5px; }
   .root-row { margin-bottom: 6px; } .root .action { min-height: 36px; } .root-name { font-size: 20px; }
   .mixer { height: 116px; } .memo li { font-size: 13px; line-height: 1.4; } .hint { font-size: 11px; line-height: 1.15; }
-  .gauge p b { font-size: 15px; } .gauge p small { font-size: 10.5px; }
+  .loud p b { font-size: 21px; } .loud p small { font-size: 10.5px; }
   .drone-row { gap: 6px; } #play { min-height: 36px; } .stepper button { height: 33px; } input[type=range] { height: 30px; }
   .stack-head { margin-bottom: 5px; } .stack { gap: 4px; } .stack button { font-size: 13px; line-height: 1.05; border-radius: 6px; } .stack small { font-size: 11px; }
   .metro-go .key { height: 38px; } .action { min-height: 38px; }
@@ -296,6 +296,6 @@ fieldset .bad { color: var(--ink); font-weight: 600; }
   .stacker { flex: none; max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .needle { transition: none; }
+  #waves .lit { transition: none; }
   dialog[open] { animation: none; }
 }
