@@ -159,6 +159,7 @@ input[type=range] { width: 100%; min-width: 0; accent-color: var(--ink); height:
 .stack small { display: block; font-size: 13px; }
 .stack button[aria-pressed=true] { background: var(--solid); color: var(--on-solid); }
 .stack button[aria-pressed=true] small { color: inherit; }
+#view-drone > *, #view-intervals > * { flex-shrink: 0; }
 .hint { text-align: center; font-size: 14px; font-weight: 600; min-height: 20px; text-wrap: balance; }
 
 .tip { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 78px); max-width: 448px; margin: 0 auto; background: var(--solid); color: var(--on-solid); border-radius: 14px; padding: 14px 18px; font-weight: 600; z-index: 5; }

@@ -71,6 +71,9 @@ function summaryHTML() {
 let mic = null, starting = false, detector = null, buffer = null, micWanted = false, micError = '', wake = null;
 let toneCtx = null;
 const drone = new Drone();
+let pausedForDrone = false;
+// While the microphone is on, iPhones send web audio to the earpiece speaker.
+const IPHONE = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const MAX_REBUILDS = 2;
 
 const newContext = () => new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
@@ -83,6 +86,13 @@ function toneContext() {
   }
   if (toneCtx.state !== 'running') toneCtx.resume().catch(() => {});
   return toneCtx;
+}
+
+/** Start the drone, or restart it after the microphone changes where sound goes. */
+function sound() {
+  if (IPHONE && toneCtx) { toneCtx.close().catch(() => {}); toneCtx = null; }
+  drone.start(toneContext(), state.volume, IPHONE && !!mic);
+  pushDrone();
 }
 
 /** Attach a fresh context to the microphone stream already held in `mic`. */
@@ -120,7 +130,9 @@ async function startMic() {
       mic = own;
       connectMic();
       stream.getAudioTracks()[0].addEventListener('ended', () => { if (mic === own) stopMic(); });
-      if (drone.playing) toneCtx.resume().catch(() => {});
+      pausedForDrone = false;
+      if (drone.playing) { if (IPHONE) sound(); else toneContext(); }
+      renderDrone();
       navigator.wakeLock?.request('screen').then((w) => { if (mic) wake = w; else w.release(); }).catch(() => {});
     } else stream.getTracks().forEach((t) => t.stop());
   } catch (e) {
@@ -161,11 +173,15 @@ function stopMic(keepWanted = false) {
   }
   wake?.release().catch(() => {}); wake = null;
   session(drone.playing ? 'playback' : 'auto');
+  if (IPHONE && drone.playing) sound();
   live.active = false; live.hz = 0; live.index = null;
   renderIdle();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (mic) stopMic(true); } else if (micWanted) startMic();
+  if (document.hidden) { if (mic) stopMic(true); } else {
+    if (micWanted) startMic();
+    if (drone.playing) toneCtx.resume().catch(() => {});
+  }
 });
 
 /* ---------- live pitch ---------- */
@@ -242,6 +258,7 @@ function renderIdle() {
   $('mic').setAttribute('aria-label', mic ? 'Turn microphone off' : 'Turn microphone on');
   renderTune(performance.now() / 1000, true);
   renderIntervals(true);
+  renderHint();
 }
 
 function renderTune(now, force) {
@@ -526,9 +543,22 @@ function pushDrone() {
   drone.set(tones, state.voice);
 }
 function toggleDrone() {
-  if (drone.playing) drone.stop();
-  else { if (!mic && !starting) session('playback'); drone.start(toneContext(), state.volume); pushDrone(); }
+  if (drone.playing) { drone.stop(); pausedForDrone = false; }
+  else {
+    // Letting go of the microphone is what gives an iPhone its main speaker back.
+    if (IPHONE && mic) { stopMic(); pausedForDrone = true; }
+    if (!mic && !starting) session('playback');
+    sound();
+  }
   renderDrone();
+}
+
+function renderHint() {
+  const text = !drone.playing ? ''
+    : mic ? 'Wear headphones to tune against the drone, or the microphone will hear it too.'
+      : pausedForDrone ? 'The microphone is off so the drone can use your main speaker. With headphones on, turn it back on at the top.' : '';
+  setHTML($('drone-hint'), text);
+  $('drone-hint').hidden = !text;
 }
 
 function renderDrone() {
@@ -555,7 +585,7 @@ function renderDrone() {
     b.onclick = () => { state.stack = on ? state.stack.filter((x) => x !== s.id) : [...state.stack, s.id]; save(); pushDrone(); renderDrone(); };
     return b;
   }));
-  setHTML($('drone-hint'), drone.playing && mic ? 'Wear headphones to tune against the drone, or the microphone will hear it too.' : '');
+  renderHint();
 }
 
 function segment(el, items, selected, pick) {

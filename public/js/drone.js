@@ -11,7 +11,8 @@ export const VOICES = [
 export class Drone {
   constructor() { this.voices = new Map(); }
 
-  start(ctx, volume) {
+  /** viaElement plays through an <audio> element instead of the context's own output. */
+  start(ctx, volume, viaElement = false) {
     if (this.ctx !== ctx) {
       this.ctx = ctx;
       this.voices.clear();
@@ -19,10 +20,22 @@ export class Drone {
       this.bus.gain.value = 0;
       const limit = ctx.createDynamicsCompressor();
       limit.threshold.value = -10;
-      this.bus.connect(limit).connect(ctx.destination);
+      this.bus.connect(limit);
+      this.route(limit, viaElement);
     }
     this.playing = true;
     this.setVolume(volume);
+  }
+
+  route(node, viaElement) {
+    const { ctx } = this;
+    if (this.element) { this.element.pause(); this.element.srcObject = null; }
+    if (!viaElement) { node.connect(ctx.destination); return; }
+    const out = ctx.createMediaStreamDestination();
+    node.connect(out);
+    this.element ||= new Audio();
+    this.element.srcObject = out.stream;
+    this.element.play().catch(() => { if (this.ctx === ctx) node.connect(ctx.destination); });
   }
 
   setVolume(v) {
