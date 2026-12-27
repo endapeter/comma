@@ -1,4 +1,4 @@
-/* Mockup of a more serious look, layered over styles.css. Fold in if it is chosen. */
+/* The look: white panels, hairlines, one crimson accent. Loaded after styles.css, which holds layout. */
 /* One typeface throughout: Figtree. */
 :root {
   --serif: Figtree, system-ui, sans-serif;
