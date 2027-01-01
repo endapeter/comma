@@ -7,6 +7,9 @@ import { Drone, VOICES } from './drone.js';
 import {
   Metronome, MIN_BPM, MAX_BPM, RAMPS, QUIETS, CLICKS, tempoMark, groupings, plainAccents, groupAccents, tapTempo,
 } from './metronome.js';
+import {
+  LevelMeter, OFFSET, SOUNDS, LIMIT, aWeighting, doseOf, safeSeconds, timeText, zone, nearestSound, pascals, intensity,
+} from './loudness.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -21,6 +24,7 @@ const DEFAULTS = {
   tab: 'tune', panel: 'trace', rootMidi: 57,
   droneMidi: 57, stack: ['P5'], droneTuning: 'pure', voice: 'warm', volume: 0.6,
   bpm: 96, beats: 4, accents: [3, 2, 2, 2], sub: 1, against: 0, ramp: 0, quiet: 0, click: 'click',
+  loudPanel: 'life',
 };
 let state = { ...DEFAULTS };
 try { state = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('comma') || '{}') }; } catch { /* start fresh */ }
@@ -143,8 +147,12 @@ function connectMic() {
   const mute = ctx.createGain();
   mute.gain.value = 0;
   source.connect(analyser).connect(mute).connect(ctx.destination);
+  // A second path, weighted like the ear, measures loudness.
+  const weighted = ctx.createAnalyser();
+  weighted.fftSize = 16384;
+  aWeighting(ctx.sampleRate).reduce((from, [b, a]) => from.connect(ctx.createIIRFilter(b, a)), source).connect(weighted).connect(mute);
   ctx.resume().catch(() => {});
-  Object.assign(mic, { ctx, source, analyser, ok: false, since: performance.now() / 1000 });
+  Object.assign(mic, { ctx, source, analyser, weighted, heardAt: 0, ok: false, since: performance.now() / 1000 });
   detector = new PitchDetector(ctx.sampleRate, 16384);
   buffer = new Float32Array(16384);
 }
@@ -163,8 +171,9 @@ async function startMic() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     if (micWanted) {
-      const own = { stream, rebuilds: 0 };
+      const own = { stream, rebuilds: 0, meter: new LevelMeter(IPHONE ? OFFSET.iphone : OFFSET.other) };
       mic = own;
+      mic.label = stream.getAudioTracks()[0].label;
       connectMic();
       stream.getAudioTracks()[0].addEventListener('ended', () => { if (mic === own) stopMic(); });
       pausedForDrone = false;
@@ -207,6 +216,7 @@ function stopMic(keepWanted = false) {
     mic.stream.getTracks().forEach((t) => t.stop());
     mic.ctx.close().catch(() => {});
     mic = null;
+    saveDose();
   }
   session(sounding() ? 'playback' : 'auto');
   if (IPHONE) reroute();
@@ -297,8 +307,13 @@ function renderIdle() {
   $('mic').setAttribute('aria-label', mic ? 'Turn microphone off' : 'Turn microphone on');
   renderTune(performance.now() / 1000, true);
   renderIntervals(true);
+  renderLoudness(0, true);
   renderHint();
 }
+
+/** What the main button says until sound arrives. */
+const idleWords = () => (mic?.stuck ? 'Tap to start listening' : mic ? (mic.ok ? '' : 'Starting') : starting ? 'Starting' : micError ? 'Tap to try again' : 'Tap to listen');
+const idleNote = () => (mic?.stuck ? 'The microphone is on, but no sound is coming through yet.' : mic ? '' : micError);
 
 function renderTune(now, force) {
   const fresh = live.index !== null;
@@ -309,11 +324,11 @@ function renderTune(now, force) {
   cl.toggle('intune', live.active && live.inTune && state.tab === 'tune');
   const note = $('note');
   if (!showing) {
-    const words = mic?.stuck ? 'Tap to start listening' : mic ? (mic.ok ? 'Play a note' : 'Starting') : starting ? 'Starting' : micError ? 'Tap to try again' : 'Tap to listen';
+    const words = idleWords() || 'Play a note';
     note.className = 'words';
     setHTML(note, words);
     $('target').removeAttribute('aria-label');
-    setHTML($('cents'), ''); setHTML($('advice'), mic?.stuck ? 'The microphone is on, but no sound is coming through yet.' : mic ? '' : micError);
+    setHTML($('cents'), ''); setHTML($('advice'), idleNote());
     for (const id of ['s-hz', 's-target', 's-third-v']) setHTML($(id), '–');
     markPegs(null);
     return;
@@ -851,6 +866,101 @@ function holdable(el, act) {
   el.addEventListener('click', (e) => { if (e.detail === 0) act(); }); // keyboard
 }
 
+/* ---------- loudness view ---------- */
+
+const today = () => new Date().toDateString();
+let dose = { day: today(), used: 0 }, doseSaved = 0;
+try { const d = JSON.parse(localStorage.getItem('comma-dose')); if (d?.day === dose.day && d.used >= 0) dose = d; } catch { /* start fresh */ }
+function saveDose() { try { localStorage.setItem('comma-dose', JSON.stringify(dose)); } catch { /* private mode */ } }
+
+const weightedBuffer = new Float32Array(16384);
+/** Measure the sound since the last frame. Runs on every screen, so a whole practice counts. */
+function measureLoudness(now) {
+  if (!mic.ok || mic.ctx.state !== 'running') { mic.heardAt = 0; return; }
+  if (!mic.heardAt) { mic.heardAt = now + 0.5; return; } // let the microphone settle
+  const dt = now - mic.heardAt;
+  if (dt <= 0) return;
+  mic.heardAt = now;
+  mic.weighted.getFloatTimeDomainData(weightedBuffer);
+  const from = Math.max(0, 16384 - Math.ceil(dt * mic.ctx.sampleRate));
+  let peak = 0;
+  for (let i = from; i < 16384; i++) peak = Math.max(peak, Math.abs(buffer[i]));
+  mic.meter.add(weightedBuffer.subarray(from), Math.min(1, dt), peak);
+  if (dose.day !== today()) dose = { day: today(), used: 0 };
+  dose.used += doseOf(mic.meter.level, Math.min(1, dt));
+  if (now - doseSaved > 5) { doseSaved = now; saveDose(); }
+}
+
+const RINGS = Array.from({ length: 12 }, (_, i) => 30 + i * 10); // one ring for every 10 dB
+function buildLoudness() {
+  $('loud-rings').innerHTML = RINGS.map((db, i) => `<circle r="${59 + i * 3.6}"/><circle class="lit ${zone(db)}" r="${59 + i * 3.6}"/>`).join('');
+  $('sounds').innerHTML = SOUNDS.map(({ db, name }) => `<li class="${zone(db)}"><b>${db}</b><span>${name}</span><span>${timeText(safeSeconds(db))}</span></li>`).join('');
+}
+const ADVICE = { safe: 'Safe for any time', fine: 'Fine for hours', high: 'Wear ear protection', danger: 'Protect your ears or leave' };
+const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
+/** 0.0000016 as 1.6 × 10⁻⁶ */
+function powerHTML(v) {
+  const e = Math.floor(Math.log10(v));
+  return `${(v / 10 ** e).toFixed(1)} × 10<sup>${String(e).replace('-', '−')}</sup>`;
+}
+const times = (v) => `${v >= 10 ? Math.round(v).toLocaleString('en-US') : v >= 0.1 ? v.toFixed(1) : v.toPrecision(1)}×`;
+
+let nextLoud = 0;
+function renderLoudness(now, force) {
+  if (state.tab !== 'loudness') return;
+  const meter = mic?.ok && mic.meter.slow !== null ? mic.meter : null;
+  const quick = meter ? meter.quick : 0;
+  $('loud-rings').querySelectorAll('.lit').forEach((ring, i) => { ring.style.opacity = Math.max(0, Math.min(1, (quick - RINGS[i]) / 10 + 1)); });
+  if (!force && now < nextLoud) return;
+  nextLoud = now + 0.25;
+
+  const db = meter ? Math.max(0, Math.round(meter.level)) : null;
+  // Past this the microphone itself is overloaded, so the real level is at least what it shows.
+  const over = !!meter?.clipped;
+  const z = over ? 'danger' : db === null ? '' : zone(db);
+  $('loud-top').parentElement.dataset.zone = z;
+  $('loud-main').classList.toggle('words', !meter);
+  setHTML($('loud-db'), meter ? `${over ? '<i>over</i>' : ''}${db}<small>dB(A)</small>` : idleWords() || 'Listening');
+  setHTML($('loud-avg'), meter ? `${Math.round(meter.average)} dB` : '–');
+  setHTML($('loud-max'), meter ? `${Math.round(meter.max)} dB` : '–');
+  setHTML($('loud-time'), meter ? clock(meter.seconds) : '–');
+  setHTML($('loud-dose'), `${dose.used > 0 && dose.used < 0.01 ? '&lt;1' : Math.floor(dose.used * 100)}% used`);
+
+  const near = db === null ? null : nearestSound(db);
+  [...$('sounds').children].forEach((li, i) => li.classList.toggle('near', SOUNDS[i] === near));
+  setHTML($('loud-near'), near ? `Closest to you: ${near.name.toLowerCase()}` : 'Everyday sounds, in dB(A)');
+  renderSums(db ?? LIMIT, db !== null);
+
+  if (db === null) {
+    setHTML($('loud-stay'), ''); setHTML($('loud-stay-l'), '');
+    setHTML($('loud-advice'), idleNote() || 'See how loud it is, and how long you can stay');
+    return;
+  }
+  const left = safeSeconds(db) * Math.max(0, 1 - dose.used), limited = safeSeconds(db) < 86400;
+  setHTML($('loud-stay'), over ? 'Move away' : limited && dose.used >= 1 ? 'None left' : limited ? timeText(left) : 'All day');
+  setHTML($('loud-stay-l'), over ? 'too loud to measure' : limited ? (dose.used >= 0.01 ? 'left today at this level' : 'a day at this level') : 'at this level');
+  const other = IPHONE && mic.label && !/iphone/i.test(mic.label);
+  setHTML($('loud-advice'), other ? 'Disconnect your headset' : limited && dose.used >= 1 ? 'Rest your ears today' : ADVICE[z]);
+}
+function renderSums(db, now) {
+  setHTML($('loud-at'), now ? `The numbers behind ${db} dB(A)` : `For example, at ${db} dB(A)`);
+  setHTML($('sums'), [
+    ['Sound pressure, <i>p</i>', `${pascals(db) < 0.001 ? powerHTML(pascals(db)) : pascals(db).toPrecision(2)} Pa`],
+    ['Level = 20 log<sub>10</sub>(<i>p</i> ÷ 20 µPa)', `${db} dB`],
+    ['Intensity', `${powerHTML(intensity(db))} W/m<sup>2</sup>`],
+    ['Energy, next to conversation at 60 dB', times(10 ** ((db - 60) / 10))],
+    ['How loud it seems next to conversation', times(2 ** ((db - 60) / 10))],
+    [`Safe time = 8 h ÷ 2<sup>(${db} − 85) ÷ 3</sup>`, timeText(safeSeconds(db))],
+    ['3 dB more', '2× the energy, half the time'],
+    ['10 dB more', '10× the energy, seems 2× as loud'],
+  ].map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join(''));
+}
+function showLoudPanel(panel) {
+  state.loudPanel = panel; save();
+  for (const b of $('loud-panels').children) b.setAttribute('aria-selected', b.dataset.panel === panel);
+  for (const p of ['life', 'math']) $(`loud-${p}`).classList.toggle('away', p !== panel);
+}
+
 /* ---------- setup sheet ---------- */
 
 let scalaError = '';
@@ -946,6 +1056,11 @@ const TIPS = {
   octave: () => 'Every dot is a pure ratio. Bigger dots are simpler ratios, which sound smoother. The arc runs from the root to you, and one full turn is an octave.',
   clickspeaker: () => 'The microphone is off so the click can use your main speaker. With headphones on, turn it back on at the top.',
   mark: () => 'The circle is one bar. Tap a beat to change its accent, from strong to silent. Cross-rhythm adds a second even pulse across the bar. Quiet bars go silent to test your inner pulse.',
+  average: () => 'The average level since you turned the microphone on. Loud moments count for more, because they carry more energy.',
+  loudest: () => 'The loudest level since you turned the microphone on.',
+  dose: () => 'How much of a day’s safe sound you have used, from everything Comma heard today on any screen. It starts again at midnight.',
+  listened: () => 'How long this measurement has run. Turn the microphone off and on to start again.',
+  stay: () => 'From the US workplace limit (NIOSH): 85 dB for 8 hours a day, and half the time for every 3 dB more. Under 70 dB is safe around the clock. This is an estimate, so keep a margin.',
   compare: () => 'How wide the same interval is in each tuning, with your distance from it underneath.',
 };
 let tipTimer;
@@ -966,7 +1081,7 @@ document.addEventListener('click', (e) => {
 function showTab(tab) {
   state.tab = tab; save();
   for (const b of $('tabs').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  for (const t of ['tune', 'intervals', 'drone', 'metronome']) $(`view-${t}`).hidden = t !== tab;
+  for (const t of ['tune', 'intervals', 'drone', 'metronome', 'loudness']) $(`view-${t}`).hidden = t !== tab;
   renderAll();
 }
 function showPanel(panel) {
@@ -990,7 +1105,8 @@ function renderAll() {
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
 $('panels').onclick = (e) => { const b = e.target.closest('button'); if (b) showPanel(b.dataset.panel); };
 $('mic').onclick = () => (mic ? stopMic() : startMic());
-$('target').onclick = () => {
+$('loud-panels').onclick = (e) => { const b = e.target.closest('button'); if (b) showLoudPanel(b.dataset.panel); };
+$('target').onclick = $('loud-main').onclick = () => {
   if (!mic) { startMic(); renderIdle(); } else if (!mic.ok) { mic.stuck = false; mic.rebuilds = 0; connectMic(); renderIdle(); }
 };
 $('play').onclick = toggleDrone;
@@ -1020,7 +1136,7 @@ let themeColor = '';
 function frame(ms) {
   const now = ms / 1000, dt = Math.min(0.1, now - lastFrame);
   lastFrame = now;
-  if (mic) listen(now, dt);
+  if (mic) { listen(now, dt); measureLoudness(now); }
   if (metro.playing) showBeats();
   if (state.tab === 'tune') {
     renderTune(now);
@@ -1029,6 +1145,7 @@ function frame(ms) {
   } else {
     document.body.classList.remove('intune');
     if (state.tab === 'intervals') renderIntervals();
+    if (state.tab === 'loudness') renderLoudness(now);
   }
   const s = getComputedStyle(root).getPropertyValue('--bg').trim();
   if (s !== themeColor) { themeColor = s; document.querySelector('meta[name=theme-color]').content = s; }
@@ -1038,6 +1155,8 @@ function frame(ms) {
 rebuild();
 buildMetro();
 buildOctave();
+buildLoudness();
+showLoudPanel(state.loudPanel);
 showPanel(state.panel);
 showTab(state.tab);
 requestAnimationFrame(frame);

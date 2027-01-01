@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Comma</title>
-<meta name="description" content="A tuner for musicians and theorists: temperaments, pure intervals, strobe, overtones and drones.">
+<meta name="description" content="A tuner for musicians and theorists: temperaments, pure intervals, strobe, overtones, drones and a decibel meter.">
 <meta name="theme-color" content="#f6f6f3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -133,6 +133,31 @@
       <div class="seg subs" id="subs" role="group" aria-label="Clicks within each beat"></div>
       <div class="options" id="metro-options"></div>
     </section>
+
+    <section id="view-loudness" class="view" aria-label="Loudness" hidden>
+      <div class="du loudness" id="loud-top">
+        <div class="stage"><div class="dial">
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><g id="loud-rings"></g></svg>
+          <button class="level" id="loud-main"><span id="loud-db"></span></button>
+        </div></div>
+        <button class="corner" data-tip="average"><small>Average</small><b id="loud-avg">–</b></button>
+        <button class="corner" data-tip="loudest"><small>Loudest</small><b id="loud-max">–</b></button>
+        <button class="corner" data-tip="dose"><small>Today’s limit</small><b id="loud-dose"></b></button>
+        <button class="corner" data-tip="listened"><small>Listened</small><b id="loud-time">–</b></button>
+      </div>
+      <div class="reading">
+        <button class="stay" data-tip="stay"><b id="loud-stay"></b><small id="loud-stay-l"></small></button>
+        <p id="loud-advice" class="advice" role="status"></p>
+      </div>
+      <div class="seg" role="tablist" id="loud-panels">
+        <button role="tab" data-panel="life">Real life</button>
+        <button role="tab" data-panel="math">Math</button>
+      </div>
+      <div class="du loud-lists">
+        <div id="loud-life"><p class="list-head"><span id="loud-near"></span><span>Safe per day</span></p><ul class="sounds" id="sounds"></ul></div>
+        <div id="loud-math"><p class="list-head"><span id="loud-at"></span></p><ul class="sums" id="sums"></ul></div>
+      </div>
+    </section>
   </main>
 
   <nav id="tabs" aria-label="Screens">
@@ -140,6 +165,7 @@
     <button data-tab="intervals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 12A8.500 8.500 0 1 1 12 3.500"/><path class="hot" d="M12 3.500a8.500 8.500 0 0 1 8.500 8.500"/></svg>Intervals</button>
     <button data-tab="drone"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5.800"/><circle class="hot" cx="12" cy="12" r="2.200"/></svg>Drone<i id="droning" hidden></i></button>
     <button data-tab="metronome"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.500"/><path d="M12 4.500V2M9.500 2h5"/><path class="hot" d="M12 13V7.500"/></svg>Metronome<i id="ticking" hidden></i></button>
+    <button data-tab="loudness"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7.500v9M16 6v12M20 9.500v5"/><path class="hot" d="M12 3.500v17"/></svg>Loudness</button>
   </nav>
 </div>
 
