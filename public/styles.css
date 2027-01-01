@@ -234,7 +234,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 0; bord
 .corner:nth-of-type(n + 3) { top: auto; bottom: 0; }
 .corner small, .corner b { display: block; } .corner b { font-size: 16px; font-weight: 600; }
 .stay { text-align: left; line-height: 1.1; } .stay b, .stay small { display: block; }
-.stay b { font-size: 27px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; } .stay small { font-size: 13px; }
+.stay b { font-size: 27px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; } .stay small { font-size: 13px; white-space: nowrap; }
 #view-loudness .reading { gap: 12px; }
 [data-zone=''] .stay { display: none; } [data-zone=''] .reading .advice { flex: 1; text-align: center; font-size: 14px; font-weight: 500; }
 #view-loudness:not([data-zone='']) .advice { padding: 5px 12px; border: 1.5px solid var(--now); color: var(--now); border-radius: 5px; }

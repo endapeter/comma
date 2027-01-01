@@ -940,7 +940,7 @@ function renderLoudness(now, force) {
   setHTML($('loud-stay'), over ? 'Move away' : limited && dose.used >= 1 ? 'None left' : limited ? timeText(left) : 'All day');
   setHTML($('loud-stay-l'), over ? 'too loud to measure' : limited ? (dose.used >= 0.01 ? 'left today at this level' : 'a day at this level') : 'at this level');
   const other = IPHONE && mic.label && !/iphone/i.test(mic.label);
-  setHTML($('loud-advice'), other ? 'Disconnect your headset to measure' : limited && dose.used >= 1 ? 'Rest your ears today' : ADVICE[z]);
+  setHTML($('loud-advice'), other ? 'Disconnect your headset' : limited && dose.used >= 1 ? 'Rest your ears today' : ADVICE[z]);
 }
 function renderSums(db, now) {
   setHTML($('loud-at'), now ? `The numbers behind ${db} dB(A)` : `For example, at ${db} dB(A)`);
